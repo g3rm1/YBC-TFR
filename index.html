@@ -13,20 +13,20 @@
   --bg:#fcf7f4; --surface:#ffffff; --fg:#0d1440; --muted:#5b6080; --line:#eee2dc; --soft:#fbece7;
   --accent:#f0694a; --accent-soft:#fde4dc; --ink:#0d1440; --on-ink:#ffffff; --y1:#3d7bff; --y2:#8b5cf6;
   --ok:#1f7a45; --ok-bg:#e3f4e9; --warn:#a2560a; --warn-bg:#fdf0d8; --bad:#c0321f; --bad-bg:#fde6e1;
-  --am-william:#3d6bf0; --am-thibault:#7c5cf0; --am-camille:#f0694a; --am-luisa:#14a38b; --am-jc:#d9488f;
+  --am-william:#3d6bf0; --am-thibault:#7c5cf0; --am-camille:#f0694a; --am-luisa:#14a38b; --am-jc:#d9488f; --am-anna:#c08a00;
   --f-display:"Source Serif 4",Georgia,serif; --f-body:"Outfit",system-ui,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0a0f2e; --surface:#121a45; --fg:#f6f1ee; --muted:#a5a9c6; --line:#252e63; --soft:#18215a;
   --accent:#ff8466; --accent-soft:#3a2230; --ink:#1d2766; --on-ink:#ffffff; --y1:#6f9bff; --y2:#a98bff;
   --ok:#6fd39a; --ok-bg:#15301f; --warn:#f2bd5b; --warn-bg:#352812; --bad:#ff8f80; --bad-bg:#3a1917;
-  --am-william:#7f9eff; --am-thibault:#b5a2ff; --am-camille:#ff8466; --am-luisa:#4fd1bf; --am-jc:#f27cc4;
+  --am-william:#7f9eff; --am-thibault:#b5a2ff; --am-camille:#ff8466; --am-luisa:#4fd1bf; --am-jc:#f27cc4; --am-anna:#f2c14e;
   color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0a0f2e; --surface:#121a45; --fg:#f6f1ee; --muted:#a5a9c6; --line:#252e63; --soft:#18215a;
   --accent:#ff8466; --accent-soft:#3a2230; --ink:#1d2766; --on-ink:#ffffff; --y1:#6f9bff; --y2:#a98bff;
   --ok:#6fd39a; --ok-bg:#15301f; --warn:#f2bd5b; --warn-bg:#352812; --bad:#ff8f80; --bad-bg:#3a1917;
-  --am-william:#7f9eff; --am-thibault:#b5a2ff; --am-camille:#ff8466; --am-luisa:#4fd1bf; --am-jc:#f27cc4;
+  --am-william:#7f9eff; --am-thibault:#b5a2ff; --am-camille:#ff8466; --am-luisa:#4fd1bf; --am-jc:#f27cc4; --am-anna:#f2c14e;
   color-scheme:dark}
 
 *{box-sizing:border-box}
@@ -208,6 +208,13 @@ nav.filters{background:color-mix(in srgb,var(--soft) 94%,transparent);border-bot
 .add-panel{border-color:var(--accent)}
 .pill.new{background:var(--accent-soft);color:var(--accent)}
 .edit{color:var(--accent)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg-btn{border:0;background:none;color:var(--fg);font:500 13px var(--f-body);padding:6px 12px;cursor:pointer}
+.seg-btn[aria-pressed="true"]{background:var(--ink);color:var(--on-ink)}
+.seg-btn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.mtg .time .dlabel{font-family:var(--f-body);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin-bottom:4px}
+.day-head h2 .dot{display:inline-block;width:11px;height:11px;vertical-align:middle}
+.btn.back{font-weight:600;border-color:var(--fg)}
 /* Accueil */
 .login{background:var(--bg)}
 .login-card{width:min(100%,480px);border:0;box-shadow:0 18px 50px color-mix(in srgb,var(--fg) 10%,transparent);border-radius:18px;padding:30px 26px;gap:16px}
@@ -227,7 +234,6 @@ nav.filters{background:color-mix(in srgb,var(--soft) 94%,transparent);border-bot
     <h1>Agenda des AM</h1>
     <p>Qui êtes-vous ? Choisissez votre profil pour voir et noter vos rendez-vous.</p>
     <div class="profiles" id="profiles"></div>
-    <button class="gbtn ghost" type="button" data-profile="tous">Voir l'agenda de toute l'équipe</button>
     <p class="login-err" id="home-error" hidden></p>
   </div>
 </section>
@@ -236,7 +242,7 @@ nav.filters{background:color-mix(in srgb,var(--soft) 94%,transparent);border-bot
 <header class="top">
   <div class="brandbar"><div class="wrap">
     <span class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="yg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--y1)"/><stop offset="1" stop-color="var(--y2)"/></linearGradient></defs><path fill="url(#yg2)" d="M3 4h7.2l5.8 9.6L21.8 4H29L19.6 19.2V28h-7.2v-8.8z"/></svg><span>YOOBIC</span></span>
-    <div class="userbar"><span id="who"></span><button class="btn" id="switch-btn">Changer de profil</button></div>
+    <div class="userbar"><span id="who"></span><button class="btn back" id="switch-btn">← Changer de profil</button></div>
   </div></div>
   <div class="hero"><div class="wrap">
     <div>
@@ -248,7 +254,7 @@ nav.filters{background:color-mix(in srgb,var(--soft) 94%,transparent);border-bot
   </div></div>
 </header>
 
-<nav class="filters" aria-label="Filtrer par AM"><div class="wrap" id="filters"></div></nav>
+<nav class="filters" id="filters-nav" aria-label="Filtrer par AM"><div class="wrap" id="filters"></div></nav>
 
 <main><div class="wrap">
   <div class="am-banner" id="banner"></div>

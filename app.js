@@ -17,7 +17,8 @@ const AMS = [
   {id:"thibault", name:"Thibault F", presence:"Rendez-vous pas encore partagés."},
   {id:"camille",  name:"Camille",    presence:"Présente à partir de lundi 11h30."},
   {id:"luisa",    name:"Luisa",      presence:"Rendez-vous lundi et mardi."},
-  {id:"jc",       name:"JC",         presence:"Voit tous les agendas (vue d'ensemble)."}
+  {id:"jc",       name:"JC",         presence:"Voit les rendez-vous de toute l'équipe."},
+  {id:"anna",     name:"Anna",       presence:"Profil de test."}
 ];
 
 /* 3. RENDEZ-VOUS : stockés dans Firestore (collection "rdv"), jamais dans ce dépôt public. */
@@ -119,6 +120,7 @@ const fmt = t => t ? t.replace(":", "h").replace(/h00$/,"h") : "";
 const phoneOf = c => c.nophone ? null : (c.phone || PHONES[c.n] || "");
 const VIEWS = ["tous", ...AMS.map(a=>a.id)];
 let view = "tous";
+let groupMode = "jour";   // vue d'ensemble : "jour" ou "am"
 
 /* conflits : mêmes AM, même jour, heures fixes qui se chevauchent */
 let ADDED = [];   // rendez-vous ajoutés depuis la page (base partagée)
@@ -165,20 +167,23 @@ function renderBanner(){
   const a=amById[view];
   el.innerHTML = a
     ? `<h2><span class="dot" style="--c:var(--am-${a.id})"></span>${esc(a.name)}</h2><p>${esc(a.presence)}</p>`
-    : `<h2>Vue d'ensemble</h2><p>Tous les rendez-vous de l'équipe : William, Thibault F, Camille, Luisa et JC.</p>`;
+    : `<h2>Vue d'ensemble</h2><p>Tous les rendez-vous de l'équipe.</p>
+       <div class="seg" role="group" aria-label="Regrouper"><button class="seg-btn" data-group="jour" aria-pressed="${groupMode==="jour"}">Par jour</button><button class="seg-btn" data-group="am" aria-pressed="${groupMode==="am"}">Par AM</button></div>`;
   const canAdd = dbState!=="off" && canWrite!==false;
   el.innerHTML += `<div class="actions">${canAdd?`<button class="btn primary" id="add-open">+ Nouveau rendez-vous</button>`:""}<button class="btn" id="ask">Copier la demande de numéros pour JC</button></div>`;
   const msg = dbState==="slow" ? "Les rendez-vous ajoutés depuis la page ne sont pas encore chargés. Vérifiez votre connexion."
+    : local ? "Mode test : les rendez-vous sont enregistrés seulement sur cet appareil, tant que Firebase n'est pas branché."
     : dbState==="off" ? "Les rendez-vous n'ont pas pu être chargés. Rechargez la page."
     : "";
   if(msg) el.innerHTML += `<p class="sync">${esc(msg)}</p>`;
 }
 
-function card(m){
+function card(m, showDay){
   const [cls,label]=STATUS[m.status];
-  const time = m.start
+  const dayLbl = showDay ? `<div class="dlabel">${m.day==="lun"?"Lun. 30":m.day==="mar"?"Mar. 1er":"Jour ?"}</div>` : "";
+  const time = dayLbl + (m.start
     ? `<div class="s">${fmt(m.start)}</div>${m.end?`<div class="e">${fmt(m.end)}</div>`:""}`
-    : `<div class="fuzzy">${esc(m.fuzzy)}</div><div class="e">${esc(m.window)}</div>`;
+    : `<div class="fuzzy">${esc(m.fuzzy)}</div><div class="e">${esc(m.window)}</div>`);
   const ams = m.ams.map(x=>`<span class="am-tag" style="--c:var(--am-${x})"><span class="dot"></span>${esc(amById[x].name)}</span>`).join("");
   const contacts = m.contacts.map(c=>{
     const p=phoneOf(c);
@@ -197,11 +202,22 @@ function card(m){
       <div class="row1"><h3>${esc(m.client)}</h3>${m.added&&!m.seed?`<span class="pill new">Ajouté</span>`:""}<span class="pill ${cls}">${label}</span></div>
       <div class="ams">${ams}</div>
       <ul class="contacts">${contacts}</ul>${notes}
-      ${m.added&&db&&canWrite!==false?`<div class="card-actions"><button class="edit" data-edit="${esc(m.id)}">Modifier</button><button class="del" data-del="${esc(m.id)}">Supprimer</button></div>`:""}
+      ${m.added&&(db||local)?`<div class="card-actions"><button class="edit" data-edit="${esc(m.id)}">Modifier</button><button class="del" data-del="${esc(m.id)}">Supprimer</button></div>`:""}
     </div></article>`;
 }
 
+function renderByAm(){
+  const list=allMeetings();
+  const dayIdx=d=>d==="lun"?0:d==="mar"?1:2;
+  document.getElementById("days").innerHTML = AMS.map(a=>{
+    const ms=list.filter(m=>m.ams.includes(a.id)).sort((x,y)=>dayIdx(x.day)-dayIdx(y.day)||toMin(x.sort)-toMin(y.sort));
+    const body = ms.length ? ms.map(m=>card(m,true)).join("") : `<div class="empty">Aucun rendez-vous.</div>`;
+    return `<section class="day"><div class="day-head"><h2><span class="dot" style="--c:var(--am-${a.id})"></span> ${esc(a.name)}</h2><span>${ms.length} rdv</span></div>${body}</section>`;
+  }).join("");
+}
+
 function renderDays(){
+  if(view==="tous" && groupMode==="am") return renderByAm();
   const list=visible();
   document.getElementById("days").innerHTML = DAYS.map(d=>{
     const ms=list.filter(m=>m.day===d.id);
@@ -257,7 +273,22 @@ function copy(text, anchor){
 }
 
 /* ---------- Ajout de rendez-vous (base partagée de la page) ---------- */
-let db=null, canWrite=true, dbState="loading", unsub=null;
+let db=null, canWrite=true, dbState="loading", unsub=null, local=false;
+const LOCAL_KEY="tfr-local-rdv";
+function localLoad(){ try{ const v=JSON.parse(localStorage.getItem(LOCAL_KEY)||"[]"); return Array.isArray(v)?v:[]; }catch(e){ return []; } }
+function localSave(list){ try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(list)); }catch(e){ toast("Enregistrement local impossible sur ce navigateur"); } }
+function localRefresh(){ ADDED=localLoad().map(d=>normalize({id:d.id, data:()=>d})).filter(Boolean); dbState="ready"; render(); }
+async function saveMeeting(id, payload){
+  const now=new Date().toISOString();
+  if(local){
+    const L=localLoad();
+    if(id){ const i=L.findIndex(x=>x.id===id); if(i>=0) L[i]={...L[i], ...payload, updatedBy:currentEmail(), updatedAt:now}; }
+    else L.push({id:"l"+Date.now().toString(36), ...payload, createdBy:currentEmail(), createdAt:now});
+    localSave(L); localRefresh(); return;
+  }
+  if(id) await updateDoc(doc(db,"rdv",id), {...payload, updatedBy:currentEmail(), updatedAt:now});
+  else await addDoc(collection(db,"rdv"), {...payload, createdBy:currentEmail(), createdAt:now});
+}
 const $ = id => document.getElementById(id);
 
 function normalize(doc){
@@ -316,7 +347,7 @@ function formError(msg){ $("f-error").textContent=msg; $("f-error").hidden=false
 
 $("add-form").addEventListener("submit", async e=>{
   e.preventDefault();
-  if(!db) return formError("L'ajout n'est pas disponible dans cette vue.");
+  if(!db && !local) return formError("L'ajout n'est pas disponible pour l'instant. Rechargez la page.");
   const client=$("f-client").value.trim();
   const ams=[...$("f-ams").querySelectorAll("input:checked")].map(i=>i.value);
   const day=$("f-day").value, start=$("f-start").value, end=$("f-end").value;
@@ -333,13 +364,8 @@ $("add-form").addEventListener("submit", async e=>{
   const payload={client, ams, day:day||null, start:start||"", end:end||"", window:$("f-window").value.trim(),
       status, contacts, note:$("f-note").value.trim()};
   try{
-    if(editingId){
-      await updateDoc(doc(db,"rdv",editingId), {...payload, updatedBy:currentEmail(), updatedAt:new Date().toISOString()});
-      closeForm(); toast("Rendez-vous modifié");
-    } else {
-      await addDoc(collection(db,"rdv"), {...payload, createdBy:currentEmail(), createdAt:new Date().toISOString()});
-      closeForm(); toast("Rendez-vous ajouté");
-    }
+    await saveMeeting(editingId, payload);
+    closeForm(); toast(editingId?"Rendez-vous modifié":"Rendez-vous ajouté");
   }catch(err){
     formError(err&&err.code==="permission-denied" ? "Enregistrement refusé : un champ est peut-être trop long (client 120 caractères, note 300)."
       : "L'enregistrement a échoué. Réessayez dans un instant.");
@@ -347,7 +373,11 @@ $("add-form").addEventListener("submit", async e=>{
 });
 
 async function deleteMeeting(id){
-  try{ await deleteDoc(doc(db,"rdv",id)); toast("Rendez-vous supprimé"); }
+  try{
+    if(local){ localSave(localLoad().filter(x=>x.id!==id)); localRefresh(); }
+    else await deleteDoc(doc(db,"rdv",id));
+    toast("Rendez-vous supprimé");
+  }
   catch(err){ toast("Suppression impossible"); }
 }
 
@@ -365,7 +395,13 @@ function startSync(){
 function stopSync(){ if(unsub){ unsub(); unsub=null; } ADDED=[]; dbState="loading"; }
 
 function render(){ computeConflicts(); renderFilters(); renderKpis(); renderBanner(); renderDays(); renderImport(); }
-function fromHash(){ const h=location.hash.slice(1); view=VIEWS.includes(h)?h:"tous"; render(); }
+const teamView = () => !profile || profile==="jc";
+function fromHash(){
+  const h=location.hash.slice(1);
+  view = teamView() ? (VIEWS.includes(h)?h:"tous") : profile;
+  $("filters-nav").hidden = !teamView();
+  render();
+}
 
 
 /* ---------- Profil (pas de connexion : chacun choisit son prénom) ---------- */
@@ -385,11 +421,14 @@ function chooseProfile(p){
   profile = p==="tous" ? null : p;
   try{ profile ? localStorage.setItem(PROFILE_KEY, profile) : localStorage.removeItem(PROFILE_KEY); }catch(e){}
   showApp();
-  if(location.hash==="#"+p) fromHash(); else location.hash=p;
+  const target = p==="jc" ? "tous" : p;
+  if(location.hash==="#"+target) fromHash(); else location.hash=target;
+  window.scrollTo(0,0);
 }
 document.addEventListener("click", e=>{
   const b=e.target.closest("[data-profile]"); if(b){ chooseProfile(b.dataset.profile); return; }
-  if(e.target.id==="switch-btn"){ try{ localStorage.removeItem(PROFILE_KEY); }catch(_){} profile=null; history.replaceState(null,"",location.pathname); showHome(); }
+  const g=e.target.closest("[data-group]"); if(g){ groupMode=g.dataset.group; render(); return; }
+  if(e.target.closest("#switch-btn")){ closeForm(); try{ localStorage.removeItem(PROFILE_KEY); }catch(_){} profile=null; history.replaceState(null,"",location.pathname); showHome(); }
 });
 
 /* ---------- Base de données ---------- */
@@ -402,13 +441,14 @@ if(configured){
     startSync();
   }).catch(()=>{ dbState="off"; render(); });
 } else {
-  dbState="off";
-  $("home-error").textContent="Site pas encore configuré : renseignez firebase-config.js (voir README).";
+  local=true;
+  $("home-error").textContent="Mode test : Firebase n'est pas encore branché, les rendez-vous restent sur cet appareil.";
   $("home-error").hidden=false;
+  localRefresh();
 }
 
 if(location.hash.slice(1) && VIEWS.includes(location.hash.slice(1))) showApp();
-else if(profile){ showApp(); history.replaceState(null,"","#"+profile); }
+else if(profile){ showApp(); history.replaceState(null,"","#"+(profile==="jc"?"tous":profile)); }
 else showHome();
 
 /* ---------- Import initial (fichier JSON fourni à part, jamais commité) ---------- */
@@ -417,6 +457,14 @@ $("import-file").addEventListener("change", async e=>{
   try{
     const data=JSON.parse(await file.text());
     const items=Array.isArray(data)?data:Object.entries(data).map(([id,v])=>({id,...v}));
+    if(local){
+      const L=localLoad(), now=new Date().toISOString(); let n=0;
+      for(const it of items.slice(0,400)){ if(!it||typeof it!=="object") continue;
+        const id=typeof it.id==="string"&&it.id?it.id:"l"+Date.now().toString(36)+n;
+        const i=L.findIndex(x=>x.id===id); const row={...it, id, createdBy:currentEmail(), createdAt:now};
+        if(i>=0) L[i]=row; else L.push(row); n++; }
+      localSave(L); localRefresh(); toast(n+" rendez-vous importés"); e.target.value=""; return;
+    }
     const batch=writeBatch(db); let n=0;
     for(const it of items.slice(0,400)){
       if(!it || typeof it!=="object") continue;

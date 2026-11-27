@@ -8,7 +8,7 @@ service cloud.firestore {
       return d.keys().hasOnly(['client','ams','day','start','end','window','status','contacts','note',
                                'seed','alert','createdBy','createdAt','updatedBy','updatedAt'])
         && d.client is string && d.client.size() > 0 && d.client.size() <= 120
-        && d.ams is list && d.ams.size() <= 5
+        && d.ams is list && d.ams.size() <= 6
         && (!('contacts' in d) || (d.contacts is list && d.contacts.size() <= 12))
         && (!('note' in d) || (d.note is string && d.note.size() <= 300));
     }
