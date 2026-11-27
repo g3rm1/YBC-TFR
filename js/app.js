@@ -1,8 +1,9 @@
 /* Agenda des AM, Tech for Retail 2026.
-   - Écran d'accueil : chacun choisit son prénom (pas de connexion).
-   - Un AM voit sa propre page ; JC voit la vue d'ensemble (par jour ou par AM).
+   - Accueil : chacun choisit son prénom (pas de connexion).
+   - Un AM voit ses rendez-vous ; JC voit ceux de toute l'équipe (filtrable par personne).
+   - Toucher un rendez-vous l'ouvre pour le modifier ou le supprimer.
    - Les rendez-vous passent par js/store.js (fonction Scaleway, ou appareil en mode test). */
-import { AMS, COMPETITORS, PARTNERS, CONFS, BRANDS, DAYS, STATUS, PRES } from "./data.js";
+import { AMS, COMPETITORS, PARTNERS, CONFS, BRANDS, STATUS } from "./data.js";
 import * as store from "./store.js";
 
 /* ---------- Utilitaires ---------- */
@@ -11,23 +12,34 @@ const amById = Object.fromEntries(AMS.map(a => [a.id, a]));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const toMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const fmt = t => (t ? t.replace(":", "h").replace(/h00$/, "h") : "");
-const VIEWS = ["tous", ...AMS.map(a => a.id)];
 const PROFILE_KEY = "tfr-profile";
 const REFRESH_MS = 20000;
+const TABS = [
+  { id: "lun", label: "Lun. 30" },
+  { id: "mar", label: "Mar. 1er" },
+  { id: "tbd", label: "Sans jour" },
+  { id: "salon", label: "Salon" },
+];
 
 /* ---------- État ---------- */
-let meetings = [];          // rendez-vous normalisés
-let syncState = "loading";  // loading | ready | error
-let profile = null;         // id de l'AM choisi sur l'accueil
-let view = "tous";          // "tous" ou un id d'AM
-let groupMode = "jour";     // vue d'ensemble : "jour" ou "am"
-let editingId = null;
+let meetings = [];
+let syncState = "loading";       // loading | ready | error
+let profile = null;              // AM choisi sur l'accueil
+let who = "tous";                // filtre de JC : "tous" ou un id d'AM
+let tab = defaultTab();
+let editing = null;              // rendez-vous ouvert dans la fenêtre d'édition
 
 try { const p = localStorage.getItem(PROFILE_KEY); if (amById[p]) profile = p; } catch (e) {}
-const teamView = () => !profile || profile === "jc";
-const who = () => (profile ? amById[profile].name : "Équipe");
+const isTeam = () => profile === "jc";
+const shownAm = () => (isTeam() ? who : profile);
 
-/* ---------- Normalisation (les données viennent du réseau : on ne fait confiance à rien) ---------- */
+function defaultTab() {
+  const d = new Date();
+  if (d.getFullYear() === 2026 && d.getMonth() === 11 && d.getDate() === 1) return "mar";
+  return "lun";
+}
+
+/* ---------- Normalisation (les données viennent du réseau) ---------- */
 function sortKey(start, w) {
   if (start) return start;
   const m = /(\d{1,2})\s*h\s*(\d{2})?/i.exec(w || "");
@@ -66,158 +78,224 @@ async function refresh() {
   }
   render();
 }
-setInterval(() => { if (store.mode === "remote" && !document.hidden) refresh(); }, REFRESH_MS);
+setInterval(() => { if (store.mode === "remote" && !document.hidden && !$("sheet").open) refresh(); }, REFRESH_MS);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && store.mode === "remote") refresh(); });
 
 /* ---------- Calculs ---------- */
-function computeConflicts() {
-  meetings.forEach(m => (m.conflicts = []));
-  for (let i = 0; i < meetings.length; i++) for (let j = i + 1; j < meetings.length; j++) {
-    const a = meetings[i], b = meetings[j];
-    if (!a.day || a.day !== b.day || !a.start || !b.start || !a.end || !b.end) continue;
-    const shared = a.ams.filter(x => b.ams.includes(x));
-    if (!shared.length) continue;
-    if (toMin(a.start) < toMin(b.end) && toMin(b.start) < toMin(a.end)) {
-      const names = shared.map(x => amById[x].name).join(", ");
-      a.conflicts.push(`${names} : chevauche ${b.client}`);
-      b.conflicts.push(`${names} : chevauche ${a.client}`);
-    }
-  }
+function conflictsOf(m) {
+  if (!m.day || !m.start || !m.end) return [];
+  return meetings.filter(o => o !== m && o.day === m.day && o.start && o.end
+    && o.ams.some(a => m.ams.includes(a))
+    && toMin(m.start) < toMin(o.end) && toMin(o.start) < toMin(m.end)).map(o => o.client);
 }
-const visible = () => (view === "tous" ? meetings : meetings.filter(m => m.ams.includes(view)));
+function mine() {
+  const a = shownAm();
+  return a === "tous" ? meetings : meetings.filter(m => m.ams.includes(a));
+}
+function inTab(list, t) {
+  return list.filter(m => (t === "tbd" ? !m.day : m.day === t));
+}
+const byTime = (a, b) => (a.start ? 0 : 1) - (b.start ? 0 : 1) || toMin(a.sort) - toMin(b.sort);
 
 /* ---------- Rendu ---------- */
-function renderFilters() {
-  $("filters-nav").hidden = !teamView();
-  $("filters").innerHTML = VIEWS.map(v => {
-    const a = amById[v];
-    const n = v === "tous" ? meetings.length : meetings.filter(m => m.ams.includes(v)).length;
-    const label = a ? `<span class="dot" style="--c:var(--am-${v})"></span>${esc(a.name)}` : "Vue d'ensemble";
-    return `<button class="chip-btn" data-v="${v}" aria-pressed="${v === view}">${label}<span class="n">${n}</span></button>`;
+function renderHeader() {
+  const a = amById[profile];
+  $("who").innerHTML = `<span class="swatch" style="--c:var(--am-${a.id})"></span>${esc(a.name)}`;
+  const sel = $("am-filter");
+  sel.hidden = !isTeam();
+  if (isTeam()) {
+    sel.innerHTML = `<option value="tous">Toute l'équipe</option>` +
+      AMS.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+    sel.value = who;
+  }
+  const list = mine();
+  $("tabs").innerHTML = TABS.filter(t => t.id !== "tbd" || inTab(list, "tbd").length || tab === "tbd").map(t => {
+    const n = t.id === "salon" ? "" : `<span class="count">${inTab(list, t.id).length}</span>`;
+    return `<button role="tab" data-tab="${t.id}" aria-selected="${t.id === tab}">${t.label}${n}</button>`;
   }).join("");
 }
 
-function renderKpis() {
-  const list = visible();
-  const people = list.flatMap(m => m.contacts.filter(c => !c.nophone));
-  const missing = people.filter(c => !c.phone).length;
-  const tbc = list.filter(m => m.status !== "ok").length;
-  $("kpis").innerHTML =
-    `<div class="kpi"><b>${list.length}</b><span>rendez-vous</span></div>` +
-    `<div class="kpi${tbc ? " alert" : ""}"><b>${tbc}</b><span>à confirmer</span></div>` +
-    `<div class="kpi${missing ? " alert" : ""}"><b>${missing}/${people.length}</b><span>numéros manquants</span></div>`;
+function itemHtml(m) {
+  const time = m.start
+    ? `<div class="time">${fmt(m.start)}${m.end ? `<small>${fmt(m.end)}</small>` : ""}</div>`
+    : `<div class="time loose">${esc(m.window || "À caler")}</div>`;
+  const people = m.contacts.map(c => {
+    const phone = c.phone ? ` · <a href="tel:${esc(c.phone.replace(/[^\d+]/g, ""))}">${esc(c.phone)}</a>` : "";
+    return esc(c.n) + (c.r ? ` (${esc(c.r)})` : "") + phone;
+  }).join(", ");
+  const flags = [];
+  if (m.status !== "ok") flags.push(`<div class="flag${m.status === "incertain" ? " bad" : ""}">${STATUS[m.status][1]}</div>`);
+  const clash = conflictsOf(m);
+  if (clash.length) flags.push(`<div class="flag bad">Même horaire que ${esc(clash.join(", "))}</div>`);
+  const others = m.ams.filter(a => a !== shownAm());
+  const tags = others.map(a => `<span class="tag" style="--c:var(--am-${a})">${esc(amById[a].name)}</span>`).join("");
+  return `<li class="item" data-id="${esc(m.id)}" tabindex="0" role="button" aria-label="Modifier ${esc(m.client)}">
+    ${time}
+    <div class="main">
+      <div class="client">${esc(m.client)}</div>
+      ${people ? `<div class="meta">${people}</div>` : ""}
+      ${m.note ? `<div class="meta">${esc(m.note)}</div>` : ""}
+      ${flags.join("")}
+    </div>
+    <div class="side">${tags}<span class="edit-hint">Modifier ›</span></div>
+  </li>`;
 }
 
-function renderBanner() {
-  const a = amById[view];
-  let html = a
-    ? `<h2><span class="dot" style="--c:var(--am-${a.id})"></span>${esc(a.name)}</h2><p>${esc(a.presence)}</p>`
-    : `<h2>Vue d'ensemble</h2><p>Tous les rendez-vous de l'équipe.</p>
-       <div class="seg" role="group" aria-label="Regrouper">
-         <button class="seg-btn" data-group="jour" aria-pressed="${groupMode === "jour"}">Par jour</button>
-         <button class="seg-btn" data-group="am" aria-pressed="${groupMode === "am"}">Par AM</button>
-       </div>`;
-  html += `<div class="actions"><button class="btn primary" id="add-open">+ Nouveau rendez-vous</button>
-           <button class="btn" id="ask">Copier la demande de numéros pour JC</button></div>`;
-  const msg = store.mode === "local"
-    ? "Mode test : les rendez-vous sont enregistrés seulement sur cet appareil."
-    : syncState === "error" ? "Impossible de joindre le serveur. Les rendez-vous affichés ne sont peut-être pas à jour." : "";
-  if (msg) html += `<p class="sync">${esc(msg)}</p>`;
-  $("banner").innerHTML = html;
+function renderAgenda() {
+  const list = inTab(mine(), tab).sort(byTime);
+  $("list").innerHTML = list.map(itemHtml).join("");
+  const empty = $("empty");
+  empty.hidden = list.length > 0;
+  empty.textContent = syncState === "loading" ? "Chargement…"
+    : profile === "thibault" && !meetings.some(m => m.ams.includes("thibault")) ? "Thibault n'a pas encore partagé ses rendez-vous."
+    : "Aucun rendez-vous ce jour.";
+  const missing = meetings.some(m => m.contacts.some(c => !c.phone && !c.nophone));
+  $("tools").innerHTML =
+    (missing ? `<button class="link" id="ask" type="button">Copier la liste des numéros manquants</button>` : "") +
+    (syncState === "ready" && !meetings.length ? `<button class="link" id="import" type="button">Importer des rendez-vous (fichier .json)</button>` : "");
 }
 
-function card(m, showDay) {
-  const [cls, label] = STATUS[m.status];
-  const dayLbl = showDay ? `<div class="dlabel">${m.day === "lun" ? "Lun. 30" : m.day === "mar" ? "Mar. 1er" : "Jour ?"}</div>` : "";
-  const time = dayLbl + (m.start
-    ? `<div class="s">${fmt(m.start)}</div>${m.end ? `<div class="e">${fmt(m.end)}</div>` : ""}`
-    : `<div class="fuzzy">À caler</div><div class="e">${esc(m.window || "Heure à définir")}</div>`);
-  const ams = m.ams.map(x => `<span class="am-tag" style="--c:var(--am-${x})"><span class="dot"></span>${esc(amById[x].name)}</span>`).join("");
-  const contacts = m.contacts.map(c => {
-    const phone = c.nophone ? ""
-      : c.phone ? `<span class="c-phone"><span class="num">${esc(c.phone)}</span><button class="copy" data-copy="${esc(c.phone)}">Copier</button></span>`
-      : `<span class="c-phone"><span class="missing">N° à récupérer</span></span>`;
-    return `<li><span class="c-name">${esc(c.n)}</span>${c.r ? `<span class="c-role">${esc(c.r)}</span>` : ""}${phone}</li>`;
-  }).join("");
-  const notes = m.conflicts.map(t => `<div class="note bad">Conflit · ${esc(t)}</div>`).join("") +
-    (m.note ? `<div class="note${m.alert ? " bad" : ""}">${esc(m.note)}</div>` : "");
-  return `<article class="mtg${m.conflicts.length || m.alert ? " conflict" : ""}">
-    <div class="time">${time}</div>
-    <div class="body">
-      <div class="row1"><h3>${esc(m.client)}</h3>${m.seed ? "" : `<span class="pill new">Ajouté</span>`}<span class="pill ${cls}">${label}</span></div>
-      <div class="ams">${ams}</div>
-      <ul class="contacts">${contacts}</ul>${notes}
-      <div class="card-actions"><button class="edit" data-edit="${esc(m.id)}">Modifier</button><button class="del" data-del="${esc(m.id)}">Supprimer</button></div>
-    </div></article>`;
-}
-
-function emptyText() {
-  if (syncState === "loading") return "Chargement des rendez-vous…";
-  if (view === "thibault") return "En attente des rendez-vous de Thibault F.";
-  return "Aucun rendez-vous ce jour.";
-}
-
-function renderByDay() {
-  const list = visible();
-  return DAYS.map(d => {
-    const ms = list.filter(m => m.day === d.id);
-    if (d.id === null && !ms.length) return "";
-    const fixed = ms.filter(m => m.start).sort((a, b) => toMin(a.start) - toMin(b.start));
-    const flex = ms.filter(m => !m.start).sort((a, b) => toMin(a.sort) - toMin(b.sort));
-    let body = ms.length ? "" : `<div class="empty">${emptyText()}</div>`;
-    if (fixed.length) body += `<div class="group-label">Heure fixée</div>` + fixed.map(m => card(m)).join("");
-    if (flex.length) body += `<div class="group-label">Créneau à caler</div>` + flex.map(m => card(m)).join("");
-    return `<section class="day"><div class="day-head"><h2>${d.label}</h2><span>${ms.length} rdv</span></div>${body}</section>`;
-  }).join("");
-}
-
-function renderByAm() {
-  const dayIdx = d => (d === "lun" ? 0 : d === "mar" ? 1 : 2);
-  return AMS.map(a => {
-    const ms = meetings.filter(m => m.ams.includes(a.id))
-      .sort((x, y) => dayIdx(x.day) - dayIdx(y.day) || toMin(x.sort) - toMin(y.sort));
-    const body = ms.length ? ms.map(m => card(m, true)).join("") : `<div class="empty">Aucun rendez-vous.</div>`;
-    return `<section class="day"><div class="day-head"><h2><span class="dot" style="--c:var(--am-${a.id})"></span> ${esc(a.name)}</h2><span>${ms.length} rdv</span></div>${body}</section>`;
-  }).join("");
-}
-
-function renderImport() {
-  $("import-box").hidden = !(syncState === "ready" && meetings.length === 0);
+function renderStatus() {
+  const el = $("status-line");
+  const msg = store.mode === "local" ? "Mode test : les rendez-vous restent sur cet appareil."
+    : syncState === "error" ? "Connexion au serveur impossible. Les rendez-vous affichés ne sont peut-être pas à jour." : "";
+  el.textContent = msg;
+  el.hidden = !msg;
 }
 
 function render() {
-  computeConflicts();
-  renderFilters();
-  renderKpis();
-  renderBanner();
-  $("days").innerHTML = view === "tous" && groupMode === "am" ? renderByAm() : renderByDay();
-  renderImport();
+  if ($("app").hidden) return;
+  renderHeader();
+  renderStatus();
+  const salon = tab === "salon";
+  $("agenda").hidden = salon;
+  $("salon").hidden = !salon;
+  $("dock").hidden = salon;
+  if (!salon) renderAgenda();
 }
 
-function renderStatic() {
-  const rows = list => `<tr><th>Société</th><th>Présence</th><th>Stand</th></tr>` + list.map(x => {
-    const [cls, label] = PRES[x.presence];
-    return `<tr><td>${esc(x.n)}${x.info ? `<small>${esc(x.info)}</small>` : ""}</td><td><span class="pill ${cls}">${label}</span></td><td class="stand">${esc(x.stand || "–")}</td></tr>`;
-  }).join("");
-  $("t-comp").innerHTML = rows(COMPETITORS);
-  $("t-part").innerHTML = rows(PARTNERS);
-
-  $("confs").innerHTML = DAYS.filter(d => d.id).map(d => {
-    const cs = CONFS.filter(c => c.day === d.id);
-    return `<section class="day"><div class="day-head"><h2>${d.label}</h2><span>${cs.length} talks</span></div><div>` +
-      cs.map(c => `<div class="conf"><span class="h">${fmt(c.h)}</span><span class="t">${esc(c.t)}</span><span class="who">${esc(c.w)}</span></div>`).join("") +
-      `</div></section>`;
-  }).join("");
-
+function renderSalon() {
+  const row = (k, v, sub, r) => `<li>${k !== null ? `<span class="k">${esc(k)}</span>` : ""}<span class="v">${esc(v)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>${r ? `<span class="r">${esc(r)}</span>` : ""}</li>`;
+  const present = list => list.filter(x => x.presence === "present");
+  const absent = list => list.filter(x => x.presence !== "present").map(x => x.n).join(", ");
+  const day = d => CONFS.filter(c => c.day === d).map(c => row(fmt(c.h), c.t, c.w)).join("");
   const sectors = [...new Set(BRANDS.map(b => b.s))];
-  $("brands").innerHTML = sectors.map(s =>
-    `<div class="tbl-wrap"><h3>${esc(s)}</h3><table><tr><th>Enseigne</th><th>Intervenants</th><th>Créneau</th></tr>` +
-    BRANDS.filter(b => b.s === s).map(b => `<tr><td><strong>${esc(b.e)}</strong>${b.rdv ? `<span class="pill ok">RDV prévu</span>` : ""}</td><td>${esc(b.w)}</td><td class="stand">${esc(b.c || "–")}</td></tr>`).join("") +
-    `</table></div>`).join("");
-
-  $("profiles").innerHTML = AMS.map(a =>
-    `<button class="profile-btn" type="button" data-profile="${a.id}" style="--c:var(--am-${a.id})"><span class="dot"></span><span>${esc(a.name)}<small>${esc(a.presence)}</small></span></button>`).join("");
+  $("salon").innerHTML = `
+    <h2>Concurrents présents</h2>
+    <ul>${present(COMPETITORS).map(x => row(null, x.n, x.info, x.stand ? "Stand " + x.stand : "")).join("")}</ul>
+    <p>Absents : ${esc(absent(COMPETITORS))}.</p>
+    <h2>Partenaires</h2>
+    <ul>${present(PARTNERS).map(x => row(null, x.n, x.info, x.stand ? "Stand " + x.stand : "")).join("")}</ul>
+    <p>Pas exposants : ${esc(absent(PARTNERS))}.</p>
+    <h2>Conférences clés</h2>
+    <h3>Lundi 30 novembre</h3><ul>${day("lun")}</ul>
+    <h3>Mardi 1er décembre</h3><ul>${day("mar")}</ul>
+    <h2>Enseignes qui interviennent</h2>
+    ${sectors.map(s => `<details><summary>${esc(s)}</summary><ul>${BRANDS.filter(b => b.s === s).map(b => row(null, b.e, b.w, b.c || "")).join("")}</ul></details>`).join("")}
+    <p style="margin-top:16px">Source : techforretail.com, consulté le 26/11/2026.</p>`;
 }
+
+/* ---------- Fenêtre d'édition ---------- */
+function contactRow(c = {}) {
+  const row = document.createElement("div");
+  row.className = "contact";
+  row.innerHTML = `<input class="input name" aria-label="Nom" placeholder="Nom" autocomplete="off">
+    <input class="input phone" aria-label="Téléphone" placeholder="Téléphone" inputmode="tel" autocomplete="off">
+    <button type="button" class="rm" aria-label="Retirer cet interlocuteur">×</button>
+    <input class="input role" aria-label="Fonction" placeholder="Fonction (facultatif)" autocomplete="off">`;
+  row.querySelector(".name").value = c.n || "";
+  row.querySelector(".phone").value = c.phone || "";
+  row.querySelector(".role").value = c.r || "";
+  if (c.nophone) row.dataset.nophone = "1";
+  $("f-contacts").appendChild(row);
+}
+
+function openSheet(m) {
+  editing = m || null;
+  $("form").reset();
+  $("sheet-title").textContent = m ? "Modifier le rendez-vous" : "Nouveau rendez-vous";
+  $("f-submit").textContent = m ? "Enregistrer les modifications" : "Ajouter";
+  const del = $("f-delete");
+  del.hidden = !m; delete del.dataset.armed; del.textContent = "Supprimer";
+
+  const selected = m ? m.ams : [shownAm() === "tous" ? profile : shownAm()];
+  $("f-ams").innerHTML = AMS.map(a =>
+    `<label><input type="checkbox" value="${a.id}" ${selected.includes(a.id) ? "checked" : ""}><span>${esc(a.name)}</span></label>`).join("");
+  $("f-contacts").innerHTML = "";
+  (m && m.contacts.length ? m.contacts : [{}]).forEach(c => contactRow(c));
+
+  const day = m ? m.day || "" : tab === "mar" ? "mar" : tab === "tbd" ? "" : "lun";
+  document.querySelector(`input[name="day"][value="${day}"]`).checked = true;
+  if (m) {
+    $("f-client").value = m.client;
+    $("f-start").value = m.start; $("f-end").value = m.end;
+    $("f-window").value = m.window; $("f-status").value = m.status; $("f-note").value = m.note;
+  }
+  $("f-error").hidden = true;
+  $("sheet").showModal();
+  if (!m) $("f-client").focus();
+}
+function closeSheet() { $("sheet").close(); }
+function formError(msg) { $("f-error").textContent = msg; $("f-error").hidden = false; }
+
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const client = $("f-client").value.trim();
+  const ams = [...$("f-ams").querySelectorAll("input:checked")].map(i => i.value);
+  const day = document.querySelector('input[name="day"]:checked')?.value || "";
+  const start = $("f-start").value, end = $("f-end").value;
+  if (!client) return formError("Indiquez le client.");
+  if (!ams.length) return formError("Choisissez au moins une personne.");
+  if (end && !start) return formError("Indiquez l'heure de début.");
+  if (start && end && toMin(end) <= toMin(start)) return formError("L'heure de fin doit être après l'heure de début.");
+  const contacts = [...$("f-contacts").querySelectorAll(".contact")].map(r => {
+    const phone = r.querySelector(".phone").value.trim();
+    return { n: r.querySelector(".name").value.trim(), r: r.querySelector(".role").value.trim(), phone, nophone: r.dataset.nophone === "1" && !phone };
+  }).filter(c => c.n);
+  let status = $("f-status").value;
+  if (!day && status === "ok") status = "jour";
+  const rdv = {
+    client, ams, day: day || null, start, end, window: $("f-window").value.trim(), status, contacts,
+    note: $("f-note").value.trim(), seed: editing ? editing.seed : false, alert: editing ? editing.alert : false,
+  };
+  const by = amById[profile].name;
+  const btn = $("f-submit");
+  btn.disabled = true;
+  try {
+    if (editing) await store.update(editing.id, { ...rdv, updatedBy: by });
+    else await store.create({ ...rdv, createdBy: by });
+    const wasEdit = !!editing;
+    closeSheet();
+    if (day && day !== tab) tab = day;
+    toast(wasEdit ? "Modifications enregistrées" : "Rendez-vous ajouté");
+    await refresh();
+  } catch (err) {
+    formError(err.status === 400 ? "Refusé : " + err.message : "Enregistrement impossible. Vérifiez la connexion et réessayez.");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("f-delete").addEventListener("click", async e => {
+  const b = e.currentTarget;
+  if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Confirmer la suppression"; return; }
+  try { await store.remove(editing.id); closeSheet(); toast("Rendez-vous supprimé"); await refresh(); }
+  catch (err) { formError("Suppression impossible. Réessayez."); }
+});
+
+$("import-file").addEventListener("change", async e => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    const n = await store.importMany(Array.isArray(data) ? data.slice(0, 400) : []);
+    toast(n + " rendez-vous importés");
+    await refresh();
+  } catch (err) {
+    toast("Import impossible : fichier invalide");
+  }
+});
 
 /* ---------- Petits outils ---------- */
 function toast(msg) {
@@ -226,178 +304,70 @@ function toast(msg) {
   document.body.appendChild(t);
   setTimeout(() => t.remove(), 1800);
 }
-function copy(text, anchor) {
-  const fallback = () => {
-    let ta = anchor.parentElement.querySelector("textarea.fallback");
-    if (!ta) { ta = document.createElement("textarea"); ta.className = "fallback"; ta.readOnly = true; anchor.parentElement.appendChild(ta); }
-    ta.value = text; ta.focus(); ta.select();
-    toast("Texte sélectionné : copiez-le avec Ctrl/Cmd + C");
-  };
-  try { navigator.clipboard.writeText(text).then(() => toast("Copié"), fallback); } catch (e) { fallback(); }
-}
-function askText() {
+function missingText() {
   const byClient = {};
   meetings.forEach(m => m.contacts.forEach(c => {
     if (!c.nophone && !c.phone) (byClient[m.client] = byClient[m.client] || new Set()).add(c.n);
   }));
-  return "Salut JC, peux-tu me retrouver dans Salesforce les numéros de ces contacts pour Tech for Retail ?\n\n" +
+  return "Numéros à retrouver pour Tech for Retail :\n\n" +
     Object.entries(byClient).map(([cl, s]) => `• ${cl} : ${[...s].join(", ")}`).join("\n");
 }
-
-/* ---------- Formulaire ---------- */
-function contactRow(c = {}) {
-  const row = document.createElement("div");
-  row.className = "crow";
-  row.innerHTML = `<input class="cname" aria-label="Nom de l'interlocuteur" placeholder="Nom" autocomplete="off">
-    <input class="crole" aria-label="Fonction" placeholder="Fonction" autocomplete="off">
-    <input class="cphone" aria-label="Téléphone" placeholder="Téléphone" inputmode="tel" autocomplete="off">
-    <button type="button" class="x" aria-label="Retirer cet interlocuteur">×</button>`;
-  row.querySelector(".cname").value = c.n || "";
-  row.querySelector(".crole").value = c.r || "";
-  row.querySelector(".cphone").value = c.phone || "";
-  if (c.nophone) row.dataset.nophone = "1";
-  $("f-contacts").appendChild(row);
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); toast("Copié"); }
+  catch (e) { window.prompt("Copiez le texte :", text); }
 }
 
-function openForm(m) {
-  editingId = m ? m.id : null;
-  $("add-form").reset();
-  $("f-title").textContent = m ? `Modifier : ${m.client}` : "Nouveau rendez-vous";
-  $("f-submit").textContent = m ? "Enregistrer les modifications" : "Enregistrer le rendez-vous";
-  const selected = m ? m.ams : [view === "tous" ? profile : view].filter(Boolean);
-  $("f-ams").innerHTML = AMS.map(a =>
-    `<label><input type="checkbox" value="${a.id}" ${selected.includes(a.id) ? "checked" : ""}><span class="dot" style="--c:var(--am-${a.id})"></span>${esc(a.name)}</label>`).join("");
-  $("f-contacts").innerHTML = "";
-  (m && m.contacts.length ? m.contacts : [{}]).forEach(c => contactRow(c));
-  if (m) {
-    $("f-client").value = m.client; $("f-day").value = m.day || "";
-    $("f-start").value = m.start; $("f-end").value = m.end;
-    $("f-status").value = m.status; $("f-window").value = m.window; $("f-note").value = m.note;
-  }
-  $("f-error").hidden = true;
-  $("add-panel").hidden = false;
-  $("add-panel").scrollIntoView({ block: "start" });
-  $("f-client").focus({ preventScroll: true });
+/* ---------- Navigation ---------- */
+function showHome() {
+  $("app").hidden = true; $("home").hidden = false;
+  history.replaceState(null, "", location.pathname);
 }
-function closeForm() { $("add-panel").hidden = true; }
-function formError(msg) { $("f-error").textContent = msg; $("f-error").hidden = false; }
-
-$("add-form").addEventListener("submit", async e => {
-  e.preventDefault();
-  const client = $("f-client").value.trim();
-  const ams = [...$("f-ams").querySelectorAll("input:checked")].map(i => i.value);
-  const day = $("f-day").value, start = $("f-start").value, end = $("f-end").value;
-  if (!client) return formError("Indiquez le client.");
-  if (!ams.length) return formError("Cochez au moins un AM.");
-  if (end && !start) return formError("Indiquez l'heure de début.");
-  if (start && end && toMin(end) <= toMin(start)) return formError("L'heure de fin doit être après l'heure de début.");
-  const contacts = [...$("f-contacts").querySelectorAll(".crow")].map(r => {
-    const phone = r.querySelector(".cphone").value.trim();
-    return { n: r.querySelector(".cname").value.trim(), r: r.querySelector(".crole").value.trim(), phone, nophone: r.dataset.nophone === "1" && !phone };
-  }).filter(c => c.n);
-  let status = $("f-status").value;
-  if (!day && status === "ok") status = "jour";
-  const rdv = { client, ams, day: day || null, start, end, window: $("f-window").value.trim(), status, contacts, note: $("f-note").value.trim() };
-
-  const btn = $("f-submit");
-  btn.disabled = true;
-  try {
-    if (editingId) await store.update(editingId, { ...rdv, updatedBy: who() });
-    else await store.create({ ...rdv, createdBy: who() });
-    closeForm();
-    toast(editingId ? "Rendez-vous modifié" : "Rendez-vous ajouté");
-    await refresh();
-  } catch (err) {
-    formError(err.status === 400 ? "Enregistrement refusé : " + err.message : "L'enregistrement a échoué. Vérifiez la connexion et réessayez.");
-  } finally {
-    btn.disabled = false;
-  }
-});
-
-async function deleteMeeting(id) {
-  try { await store.remove(id); toast("Rendez-vous supprimé"); await refresh(); }
-  catch (e) { toast("Suppression impossible"); }
-}
-
-$("import-file").addEventListener("change", async e => {
-  const file = e.target.files && e.target.files[0];
-  if (!file) return;
-  try {
-    const data = JSON.parse(await file.text());
-    const items = Array.isArray(data) ? data : Object.entries(data).map(([id, v]) => ({ id, ...v }));
-    const n = await store.importMany(items.slice(0, 400));
-    toast(n + " rendez-vous importés");
-    await refresh();
-  } catch (err) {
-    toast("Import impossible : fichier invalide ou refusé");
-  }
-  e.target.value = "";
-});
-
-/* ---------- Navigation : accueil, profil, vues ---------- */
-function showHome() { $("app").hidden = true; $("home").hidden = false; }
 function showApp() {
   $("home").hidden = true; $("app").hidden = false;
-  $("who").textContent = profile ? "Profil : " + amById[profile].name : "Vue d'ensemble";
-}
-function fromHash() {
-  const h = location.hash.slice(1);
-  view = teamView() ? (VIEWS.includes(h) ? h : "tous") : profile;
+  history.replaceState(null, "", "#" + profile);
+  window.scrollTo(0, 0);
   render();
 }
-function chooseProfile(p) {
-  profile = amById[p] ? p : null;
-  try { profile ? localStorage.setItem(PROFILE_KEY, profile) : localStorage.removeItem(PROFILE_KEY); } catch (e) {}
+function choose(p) {
+  profile = p; who = "tous";
+  try { localStorage.setItem(PROFILE_KEY, p); } catch (e) {}
   showApp();
-  const target = !profile || profile === "jc" ? "tous" : profile;
-  if (location.hash === "#" + target) fromHash(); else location.hash = target;
-  window.scrollTo(0, 0);
 }
-function backToHome() {
-  closeForm();
-  profile = null;
-  try { localStorage.removeItem(PROFILE_KEY); } catch (e) {}
-  history.replaceState(null, "", location.pathname);
-  showHome();
-}
+
+$("profiles").innerHTML = AMS.map(a =>
+  `<li><button type="button" data-profile="${a.id}"><span class="swatch" style="--c:var(--am-${a.id})"></span>${esc(a.name)}<span class="chev">›</span></button></li>`).join("");
 
 document.addEventListener("click", e => {
   const t = e.target;
-  const pick = t.closest("[data-profile]"); if (pick) return chooseProfile(pick.dataset.profile);
-  if (t.closest("#switch-btn")) return backToHome();
-  const chip = t.closest(".chip-btn"); if (chip) { location.hash = chip.dataset.v; return; }
-  const grp = t.closest("[data-group]"); if (grp) { groupMode = grp.dataset.group; render(); return; }
-  const cp = t.closest(".copy"); if (cp) return copy(cp.dataset.copy, cp);
-  const del = t.closest(".del");
-  if (del) {
-    if (del.dataset.armed) return deleteMeeting(del.dataset.del);
-    del.dataset.armed = "1"; del.textContent = "Confirmer la suppression";
-    setTimeout(() => { if (del.isConnected) { delete del.dataset.armed; del.textContent = "Supprimer"; } }, 4000);
-    return;
-  }
-  const ed = t.closest(".edit");
-  if (ed) { const m = meetings.find(x => x.id === ed.dataset.edit); if (m) openForm(m); return; }
-  const x = t.closest(".crow .x");
-  if (x) { x.parentElement.remove(); if (!$("f-contacts").children.length) contactRow(); return; }
-  if (t.id === "add-open") return openForm();
-  if (t.id === "add-cancel") return closeForm();
-  if (t.id === "f-add-contact") return contactRow();
-  if (t.id === "ask") return copy(askText(), t);
+  const p = t.closest("[data-profile]"); if (p) return choose(p.dataset.profile);
+  if (t.closest("#back")) { profile = null; try { localStorage.removeItem(PROFILE_KEY); } catch (_) {} return showHome(); }
+  const tb = t.closest("[data-tab]"); if (tb) { tab = tb.dataset.tab; window.scrollTo(0, 0); return render(); }
+  if (t.closest("#add")) return openSheet();
+  if (t.closest("#close")) return closeSheet();
+  if (t.closest("#f-add-contact")) return contactRow();
+  const rm = t.closest(".contact .rm");
+  if (rm) { rm.parentElement.remove(); if (!$("f-contacts").children.length) contactRow(); return; }
+  if (t.closest("#ask")) return copy(missingText());
+  if (t.closest("#import")) return $("import-file").click();
+  if (t.closest("a[href^='tel:']")) return;            // appeler sans ouvrir la fiche
+  const it = t.closest(".item");
+  if (it) { const m = meetings.find(x => x.id === it.dataset.id); if (m) openSheet(m); }
 });
-
-window.addEventListener("hashchange", () => {
-  if (VIEWS.includes(location.hash.slice(1)) && $("app").hidden) showApp();
-  fromHash();
+document.addEventListener("keydown", e => {
+  const it = e.target.closest && e.target.closest(".item");
+  if (it && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); it.click(); }
 });
+$("am-filter").addEventListener("change", e => { who = e.target.value; render(); });
+$("sheet").addEventListener("click", e => { if (e.target === $("sheet")) closeSheet(); });   // clic hors de la fenêtre
 
 /* ---------- Démarrage ---------- */
-renderStatic();
+renderSalon();
 if (store.mode === "local") {
-  $("home-error").textContent = "Mode test : le serveur Scaleway n'est pas encore branché, les rendez-vous restent sur cet appareil.";
-  $("home-error").hidden = false;
+  $("home-notice").textContent = "Mode test : le serveur n'est pas encore branché, les rendez-vous restent sur cet appareil.";
+  $("home-notice").hidden = false;
 }
-if (VIEWS.includes(location.hash.slice(1))) showApp();
-else if (profile) { showApp(); history.replaceState(null, "", "#" + (profile === "jc" ? "tous" : profile)); }
+const fromLink = location.hash.slice(1);
+if (amById[fromLink]) choose(fromLink);
+else if (profile) showApp();
 else showHome();
-fromHash();
 refresh();

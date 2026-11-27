@@ -8,7 +8,8 @@ Routes (le site appelle la fonction avec ces chemins) :
   POST   /rdv           -> crée un rendez-vous, renvoie l'objet avec son id
   PUT    /rdv/<id>      -> remplace le rendez-vous
   DELETE /rdv/<id>      -> supprime le rendez-vous
-  POST   /import        -> {"items": [...]} import en masse, renvoie {"count": n}
+  POST   /import        -> {"items": [...], "once": bool} import en masse, renvoie {"count": n}.
+                           Avec once=true, n'importe qu'une seule fois (marqueur meta/seeded.json).
 
 Variables d'environnement :
   BUCKET          nom du bucket (ex. ybc-tfr-agenda)
@@ -41,6 +42,7 @@ ACCESS_KEY = os.environ.get("SCW_ACCESS_KEY", "")
 SECRET_KEY = os.environ.get("SCW_SECRET_KEY", "")
 
 PREFIX = "rdv/"
+SEEDED_MARKER = "meta/seeded.json"   # posé après le premier chargement des rendez-vous de départ
 AM_IDS = {"william", "thibault", "camille", "luisa", "jc", "anna"}
 DAYS = {"lun", "mar", None}
 STATUSES = {"ok", "heure", "incertain", "jour"}
@@ -111,7 +113,7 @@ def list_keys():
         find = (lambda el, tag: el.findall(f"s3:{tag}", ns)) if ns else (lambda el, tag: el.findall(tag))
         for c in find(root, "Contents"):
             k = c.find("s3:Key", ns) if ns else c.find("Key")
-            if k is not None and k.text and k.text.endswith(".json"):
+            if k is not None and k.text and k.text.startswith(PREFIX) and k.text.endswith(".json"):
                 keys.append(k.text)
         truncated = find(root, "IsTruncated")
         nxt = find(root, "NextContinuationToken")
@@ -276,6 +278,9 @@ def route(method, path, event):
 
     if method == "POST" and parts == ["import"]:
         data = read_json(event)
+        once = isinstance(data, dict) and bool(data.get("once"))
+        if once and s3_request("GET", SEEDED_MARKER)[0] == 200:
+            return response(200, {"count": 0})
         items = data.get("items") if isinstance(data, dict) else None
         if not isinstance(items, list) or len(items) > MAX_ITEMS:
             raise Invalid(f"liste de {MAX_ITEMS} rendez-vous maximum attendue")
@@ -287,6 +292,8 @@ def route(method, path, event):
             prepared.append((item_id, stamp(clean(raw), "createdAt")))
         with ThreadPoolExecutor(max_workers=8) as pool:
             list(pool.map(lambda p: put_item(*p), prepared))
+        if once:
+            s3_request("PUT", SEEDED_MARKER, body=b"{}", content_type="application/json")
         return response(200, {"count": len(prepared)})
 
     return response(404, {"error": "route inconnue"})

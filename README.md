@@ -3,8 +3,10 @@
 Agenda partagé des rendez-vous des AM Yoobic sur Tech for Retail (30 nov. – 1er déc. 2026, Paris Expo, Hall 7.2).
 
 - **Accueil** : chacun choisit son prénom (William, Thibault F, Camille, Luisa, JC, Anna pour les tests). Pas de connexion.
-- **Page AM** : ses rendez-vous, le bouton « + Nouveau rendez-vous », et « ← Changer de profil » pour revenir à l'accueil.
-- **JC** : vue d'ensemble de toute l'équipe, regroupée par jour ou par AM.
+- **Page AM** : ses rendez-vous par jour (onglets Lun. 30 / Mar. 1er), le bouton « Ajouter un rendez-vous », et « ‹ Profils » pour revenir à l'accueil.
+- **Modifier** : toucher un rendez-vous l'ouvre pour le modifier ou le supprimer.
+- **JC** : les rendez-vous de toute l'équipe, avec un filtre par personne.
+- **Onglet Salon** : concurrents, partenaires, conférences et enseignes.
 - **Stockage** : les rendez-vous sont dans un bucket **Scaleway Object Storage**, via une petite fonction Scaleway. Ils ne sont jamais dans ce dépôt public.
 
 ## Architecture
@@ -21,7 +23,7 @@ La fonction garde la clé d'accès Scaleway côté serveur : le site n'en contie
 | `config.js` | **Adresse de la fonction Scaleway** (`API_URL`). Vide = mode test sur l'appareil |
 | `js/app.js` | Interface : accueil, pages AM, vue d'ensemble, formulaire |
 | `js/store.js` | Lecture et écriture des rendez-vous (fonction Scaleway, ou appareil en mode test) |
-| `js/data.js` | Données fixes du salon : équipe, concurrents, partenaires, conférences, enseignes |
+| `js/data.js` | Équipe, concurrents, partenaires, conférences, enseignes (données publiques) |
 | `scaleway/handler.py` | Code de la fonction Scaleway (Python, sans dépendance) |
 
 ## Mise en place sur Scaleway (~20 min)
@@ -52,7 +54,13 @@ Mettez l'endpoint dans `config.js` (`API_URL`), puis poussez sur `main`.
 **Settings → Pages → Deploy from a branch**, branche `main`, dossier `/ (root)`. Site : **https://g3rm1.github.io/YBC-TFR/**.
 
 ### 6. Rendez-vous de départ
-Ouvrez le site, choisissez un profil : la base étant vide, un encadré propose **Importer un fichier JSON**. Choisissez `rdv-initial.json` (fourni à part, à ne pas commiter).
+Les rendez-vous ne sont pas dans ce dépôt (il est public). Une fois la fonction en ligne, envoyez-les au bucket : soit avec le lien « Importer des rendez-vous » qui s'affiche tant que l'agenda est vide (fichier `rdv-initial.json`, fourni à part), soit directement :
+
+```bash
+curl -X POST "<endpoint>/import" -H "Content-Type: application/json" --data "{\"once\": true, \"items\": $(cat rdv-initial.json)}"
+```
+
+Avec `once: true`, l'import ne se fait qu'une seule fois (marqueur `meta/seeded.json`).
 
 ## À savoir
 

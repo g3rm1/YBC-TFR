@@ -6,314 +6,215 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Agenda AM Tech for Retail</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,700&display=swap">
 <style>
-/* Layout : en-tête + filtres AM collants, puis deux colonnes jour (lundi | mardi) qui passent en une seule colonne sur mobile, puis concurrents/partenaires. */
+/* Mise en page : une colonne étroite façon appli mobile. Barre du haut (retour, profil),
+   onglets Lun / Mar / Salon, liste de rendez-vous, bouton d'ajout fixé en bas. */
 :root{
-  --bg:#fcf7f4; --surface:#ffffff; --fg:#0d1440; --muted:#5b6080; --line:#eee2dc; --soft:#fbece7;
-  --accent:#f0694a; --accent-soft:#fde4dc; --ink:#0d1440; --on-ink:#ffffff; --y1:#3d7bff; --y2:#8b5cf6;
-  --ok:#1f7a45; --ok-bg:#e3f4e9; --warn:#a2560a; --warn-bg:#fdf0d8; --bad:#c0321f; --bad-bg:#fde6e1;
-  --am-william:#3d6bf0; --am-thibault:#7c5cf0; --am-camille:#f0694a; --am-luisa:#14a38b; --am-jc:#d9488f; --am-anna:#c08a00;
-  --f-display:"Source Serif 4",Georgia,serif; --f-body:"Outfit",system-ui,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,monospace;
+  --bg:#fcf9f7; --surface:#ffffff; --fg:#0d1440; --muted:#646985; --line:#ece4df; --soft:#f6efeb;
+  --accent:#f0694a; --on-accent:#ffffff; --warn:#a2560a; --bad:#c0321f; --y1:#3d7bff; --y2:#8b5cf6;
+  --am-william:#3d6bf0; --am-thibault:#7c5cf0; --am-camille:#e2553a; --am-luisa:#14a38b; --am-jc:#d9488f; --am-anna:#b07d00;
+  --f-title:"Source Serif 4",Georgia,serif; --f-body:"Outfit",system-ui,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0a0f2e; --surface:#121a45; --fg:#f6f1ee; --muted:#a5a9c6; --line:#252e63; --soft:#18215a;
-  --accent:#ff8466; --accent-soft:#3a2230; --ink:#1d2766; --on-ink:#ffffff; --y1:#6f9bff; --y2:#a98bff;
-  --ok:#6fd39a; --ok-bg:#15301f; --warn:#f2bd5b; --warn-bg:#352812; --bad:#ff8f80; --bad-bg:#3a1917;
+  --bg:#0b1030; --surface:#131a45; --fg:#f4f1ee; --muted:#a3a8c4; --line:#242c5e; --soft:#182056;
+  --accent:#ff8466; --on-accent:#1a0f0c; --warn:#f2bd5b; --bad:#ff8f80; --y1:#6f9bff; --y2:#a98bff;
   --am-william:#7f9eff; --am-thibault:#b5a2ff; --am-camille:#ff8466; --am-luisa:#4fd1bf; --am-jc:#f27cc4; --am-anna:#f2c14e;
   color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#0a0f2e; --surface:#121a45; --fg:#f6f1ee; --muted:#a5a9c6; --line:#252e63; --soft:#18215a;
-  --accent:#ff8466; --accent-soft:#3a2230; --ink:#1d2766; --on-ink:#ffffff; --y1:#6f9bff; --y2:#a98bff;
-  --ok:#6fd39a; --ok-bg:#15301f; --warn:#f2bd5b; --warn-bg:#352812; --bad:#ff8f80; --bad-bg:#3a1917;
+  --bg:#0b1030; --surface:#131a45; --fg:#f4f1ee; --muted:#a3a8c4; --line:#242c5e; --soft:#182056;
+  --accent:#ff8466; --on-accent:#1a0f0c; --warn:#f2bd5b; --bad:#ff8f80; --y1:#6f9bff; --y2:#a98bff;
   --am-william:#7f9eff; --am-thibault:#b5a2ff; --am-camille:#ff8466; --am-luisa:#4fd1bf; --am-jc:#f27cc4; --am-anna:#f2c14e;
   color-scheme:dark}
 
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
-.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0}
-.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
-
-header.top{background:var(--surface);border-bottom:1px solid var(--line)}
-header.top .wrap{padding-block:22px 18px;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between}
-.eyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
-h1{font-size:28px;line-height:1.15;margin-top:4px}
-.meta{color:var(--muted);margin-top:4px}
-.kpis{display:flex;gap:24px;flex-wrap:wrap}
-.kpi b{display:block;font-family:var(--f-display);font-size:24px;line-height:1}
-.kpi span{font-size:12px;color:var(--muted)}
-.kpi.alert b{color:var(--warn)}
-
-nav.filters{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
-nav.filters .wrap{padding-block:10px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
-.chip-btn{flex:none;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:6px 12px;font:500 13px var(--f-body);cursor:pointer}
-.chip-btn:hover{border-color:var(--muted)}
-.chip-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.chip-btn[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
-.chip-btn .n{font-family:var(--f-mono);font-size:11px;opacity:.7}
-.dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--c,var(--muted))}
-
-main .wrap{padding-block:20px 48px;display:grid;gap:28px}
-.am-banner{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;gap:10px 24px;flex-wrap:wrap;align-items:center}
-.am-banner h2{font-size:18px;display:flex;align-items:center;gap:10px}
-.am-banner p{margin:0;color:var(--muted)}
-.am-banner .actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
-.btn{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:8px;padding:7px 12px;font:500 13px var(--f-body);cursor:pointer}
-.btn:hover{border-color:var(--accent);color:var(--accent)}
-.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-
-.days{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:20px;align-items:start}
-.day{min-width:0;display:grid;gap:10px}
-.day-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-bottom:6px;border-bottom:2px solid var(--fg)}
-.day-head h2{font-size:20px}
-.day-head span{color:var(--muted);font-size:12px}
-.group-label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-top:8px}
-.empty{color:var(--muted);font-style:italic;padding:12px 0}
-
-.mtg{background:var(--surface);border:1px solid var(--line);border-radius:10px;display:grid;grid-template-columns:86px 1fr;overflow:hidden}
-.mtg.conflict{border-color:var(--bad)}
-.mtg .time{padding:12px 10px;background:var(--soft);border-right:1px solid var(--line);font-family:var(--f-mono);font-size:13px;line-height:1.3}
-.mtg .time .s{font-weight:500;font-size:15px}
-.mtg .time .e{color:var(--muted)}
-.mtg .time .fuzzy{font-family:var(--f-body);font-size:12px;color:var(--warn);font-weight:600}
-.mtg .body{padding:12px 14px;min-width:0;display:grid;gap:8px}
-.mtg .row1{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
-.mtg h3{font-size:16px;margin-right:auto}
-.ams{display:flex;gap:6px;flex-wrap:wrap}
-.am-tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--c)}
-.pill{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
-.pill.ok{background:var(--ok-bg);color:var(--ok)}
-.pill.warn{background:var(--warn-bg);color:var(--warn)}
-.pill.bad{background:var(--bad-bg);color:var(--bad)}
-.contacts{list-style:none;margin:0;padding:0;display:grid;gap:4px}
-.contacts li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:5px 0;border-top:1px dashed var(--line)}
-.contacts li:first-child{border-top:0}
-.c-name{font-weight:500}
-.c-role{color:var(--muted);font-size:12px}
-.c-phone{margin-left:auto;display:inline-flex;align-items:center;gap:6px}
-.c-phone .num{font-family:var(--f-mono);font-size:13px;user-select:all}
-.c-phone .missing{font-size:12px;color:var(--warn);background:var(--warn-bg);padding:1px 8px;border-radius:6px}
-.copy{border:0;background:none;color:var(--accent);font:500 12px var(--f-body);cursor:pointer;padding:2px 4px;border-radius:4px}
-.copy:focus-visible{outline:2px solid var(--accent)}
-.note{font-size:12.5px;color:var(--muted);background:var(--soft);border-radius:6px;padding:6px 10px}
-.note.bad{color:var(--bad);background:var(--bad-bg)}
-
-section.watch{display:grid;gap:14px}
-section.watch > header h2{font-size:22px}
-section.watch > header p{margin:6px 0 0;color:var(--muted);max-width:75ch}
-.tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:20px;align-items:start}
-.tbl-wrap{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow-x:auto}
-.tbl-wrap h3{font-size:15px;padding:12px 14px 6px}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{text-align:left;padding:8px 14px;border-top:1px solid var(--line);vertical-align:top}
-th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
-td.stand{font-family:var(--f-mono);white-space:nowrap}
-td small{display:block;color:var(--muted)}
-.conf{display:grid;grid-template-columns:64px 1fr;gap:4px 12px;padding:10px 0;border-top:1px solid var(--line)}
-.conf:first-of-type{border-top:0}
-.conf .h{font-family:var(--f-mono);font-weight:500;font-size:14px;font-variant-numeric:tabular-nums}
-.conf .t{font-weight:600}
-.conf .who{grid-column:2;color:var(--muted);font-size:13px}
-td .pill{margin-left:6px}
-.add-panel{background:var(--surface);border:1px solid var(--accent);border-radius:10px;padding:16px}
-.add-panel form{display:grid;gap:14px}
-.add-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.add-head h2{font-size:18px}
-.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px}
-.add-panel label{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--muted)}
-.add-panel .wide{grid-column:1/-1}
-.add-panel input,.add-panel select{font:400 14px var(--f-body);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px;width:100%;min-width:0}
-.add-panel input:focus-visible,.add-panel select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.add-panel fieldset{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0;display:grid;gap:8px;min-width:0}
-.add-panel legend{font-size:12px;font-weight:600;color:var(--muted);padding:0 4px}
-.checks{display:flex;flex-wrap:wrap;gap:8px 18px}
-.add-panel .checks label{display:inline-flex;align-items:center;gap:6px;color:var(--fg);font-weight:500;font-size:13px}
-.add-panel .checks input{width:auto}
-.crow{display:grid;grid-template-columns:1.3fr 1fr 1fr auto;gap:8px;align-items:center}
-.crow .x{border:1px solid var(--line);background:var(--bg);color:var(--muted);border-radius:7px;width:34px;height:36px;cursor:pointer;font-size:16px}
-@media (max-width:620px){.crow{grid-template-columns:1fr 1fr auto}.crow .cname{grid-column:1/-1}}
-.form-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end}
-.err{color:var(--bad);margin:0 auto 0 0;font-size:13px}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--surface)}
-.btn.primary:hover{color:var(--surface);opacity:.9}
-.btn[disabled]{opacity:.5;cursor:default}
-.del{border:0;background:none;color:var(--muted);font:500 12px var(--f-body);cursor:pointer;padding:2px 6px;border-radius:4px}
-.del:hover,.del[data-armed]{color:var(--bad)}
-.del:focus-visible{outline:2px solid var(--accent)}
-.pill.new{background:var(--accent-soft);color:var(--accent)}
-.card-actions{display:flex;gap:4px;justify-content:flex-end;margin-top:-4px}
-.edit{border:0;background:none;color:var(--accent);font:500 12px var(--f-body);cursor:pointer;padding:2px 6px;border-radius:4px}
-.edit:hover{text-decoration:underline}
-.edit:focus-visible{outline:2px solid var(--accent)}
-.sync{font-size:12px;color:var(--muted);width:100%}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:13px;z-index:20}
-.fallback{width:100%;min-height:120px;font-family:var(--f-mono);font-size:12px;margin-top:8px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px}
-@media (max-width:520px){h1{font-size:23px}.mtg{grid-template-columns:70px 1fr}.c-phone{margin-left:0;width:100%}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-
-/* Écran d'accueil (choix du profil) + barre utilisateur */
-.profiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
-.profile-btn{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:10px;padding:14px;font:600 16px var(--f-display);cursor:pointer;text-align:left}
-.profile-btn:hover{border-color:var(--c,var(--accent))}
-.profile-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.profile-btn .dot{width:12px;height:12px}
-.profile-btn small{display:block;font:400 12px var(--f-body);color:var(--muted)}
-.gbtn.ghost{background:none}
-.login{min-height:100vh;display:grid;place-items:center;padding-block:32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.login-card{width:min(100%,420px);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:28px 24px;display:grid;gap:14px}
-.login-card h1{font-size:24px}
-.login-card p{margin:0;color:var(--muted)}
-.gbtn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:10px;padding:11px 16px;font:600 14px var(--f-body);cursor:pointer}
-.gbtn:hover{border-color:var(--accent)}
-.gbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.login-err{color:var(--bad);background:var(--bad-bg);border-radius:8px;padding:8px 10px;font-size:13px}
-.userbar{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
-.userbar .btn{padding:4px 10px;font-size:12px}
-.import-box{background:var(--surface);border:1px dashed var(--line);border-radius:10px;padding:14px 16px;display:grid;gap:8px}
-.import-box p{margin:0;color:var(--muted)}
-
-body{margin:0}
-
-/* ---------- Direction artistique Yoobic ---------- */
-h1,h2,h3{font-weight:700;letter-spacing:-.01em}
-.day-head h2,.am-banner h2,section.watch > header h2{font-size:24px}
-.mtg h3{font-family:var(--f-body);font-weight:600;font-size:16px;letter-spacing:0}
-.tbl-wrap h3,.add-head h2{font-family:var(--f-display)}
-.brand{display:inline-flex;align-items:center;gap:9px;color:var(--fg);text-decoration:none}
-.brand svg{width:26px;height:26px}
-.brand span{font:600 17px var(--f-body);letter-spacing:.14em}
-.ribbon{display:inline-flex;align-items:center;gap:8px;background:var(--ink);color:var(--on-ink);border-radius:0 0 12px 12px;padding:7px 16px;font-size:13px;letter-spacing:.02em}
-header.top{background:var(--surface);border-bottom:0}
-header.top .brandbar{border-bottom:1px solid var(--line)}
-header.top .brandbar .wrap{padding-block:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header.top .hero{background:var(--bg)}
-header.top .hero .wrap{padding-block:0 26px;display:flex;flex-wrap:wrap;gap:18px 32px;align-items:flex-end;justify-content:space-between}
-header.top h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin-top:18px}
-header.top .meta{font-size:17px;font-weight:300}
-.kpi b{font-size:30px}
-nav.filters{background:color-mix(in srgb,var(--soft) 94%,transparent);border-bottom:1px solid var(--line)}
-.chip-btn{border-radius:8px;padding:7px 13px;font-weight:500}
-.chip-btn[aria-pressed="true"]{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
-.btn{border-radius:8px;padding:8px 14px;font:500 14px var(--f-body)}
-.btn:hover{border-color:var(--fg);color:var(--fg)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-ink);font-weight:600}
-.btn.primary:hover{color:var(--on-ink);opacity:.92}
-.am-banner,.mtg,.tbl-wrap,.add-panel,.import-box{border-radius:14px}
-.am-banner{background:var(--soft);border-color:transparent}
-.mtg{box-shadow:0 1px 2px color-mix(in srgb,var(--fg) 6%,transparent)}
-.mtg .time{background:var(--soft)}
-.day-head{border-bottom-color:var(--fg)}
-.add-panel{border-color:var(--accent)}
-.pill.new{background:var(--accent-soft);color:var(--accent)}
-.edit{color:var(--accent)}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
-.seg-btn{border:0;background:none;color:var(--fg);font:500 13px var(--f-body);padding:6px 12px;cursor:pointer}
-.seg-btn[aria-pressed="true"]{background:var(--ink);color:var(--on-ink)}
-.seg-btn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.mtg .time .dlabel{font-family:var(--f-body);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin-bottom:4px}
-.day-head h2 .dot{display:inline-block;width:11px;height:11px;vertical-align:middle}
-.btn.back{font-weight:600;border-color:var(--fg)}
-/* Accueil */
-.login{background:var(--bg)}
-.login-card{width:min(100%,480px);border:0;box-shadow:0 18px 50px color-mix(in srgb,var(--fg) 10%,transparent);border-radius:18px;padding:30px 26px;gap:16px}
-.login-card h1{font-size:clamp(34px,8vw,44px);line-height:1.05}
-.login-card .ribbon{justify-self:start;border-radius:999px;font-size:12px}
-.profile-btn{border-radius:12px;background:var(--surface);font:600 17px var(--f-body)}
-.profile-btn:hover{border-color:var(--c,var(--accent));box-shadow:0 0 0 3px color-mix(in srgb,var(--c,var(--accent)) 18%,transparent)}
-.gbtn.ghost{border:1.5px solid var(--fg);border-radius:8px;font:600 15px var(--f-body)}
 [hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:400 16px/1.45 var(--f-body);-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.col{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* Accueil */
+.home .col{padding-top:max(40px,env(safe-area-inset-top,0px));padding-bottom:40px}
+.brand{display:inline-flex;align-items:center;gap:8px;font-weight:600;letter-spacing:.14em;font-size:14px}
+.brand svg{width:20px;height:20px}
+.home h1{font:700 clamp(34px,9vw,44px)/1.05 var(--f-title);margin:28px 0 6px;letter-spacing:-.01em}
+.home .sub{margin:0;color:var(--muted)}
+.home h2{font-size:14px;font-weight:500;color:var(--muted);margin:36px 0 8px}
+.people{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.people button{width:100%;display:flex;align-items:center;gap:12px;background:none;border:0;border-bottom:1px solid var(--line);padding:16px 2px;font-size:19px;font-weight:500;text-align:left}
+.people button:hover{color:var(--accent)}
+.people .chev{margin-left:auto;color:var(--muted)}
+.swatch{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.notice{font-size:13px;color:var(--muted);margin:20px 0 0}
+
+/* Barre du haut + onglets */
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:env(safe-area-inset-top,0px);border-bottom:1px solid var(--line)}
+.bar .row1{display:flex;align-items:center;gap:8px;min-height:56px}
+.back{background:none;border:0;padding:8px 8px 8px 0;font-size:15px;color:var(--muted)}
+.back:hover{color:var(--fg)}
+.who{font-weight:600;font-size:17px;margin-right:auto;display:flex;align-items:center;gap:8px;min-width:0}
+#am-filter{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 8px;font-size:14px;max-width:50%}
+.tabs{display:flex;gap:4px}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px 9px;font-weight:500;color:var(--muted)}
+.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--fg)}
+.tabs .count{font-size:12px;margin-left:4px;color:var(--muted)}
+
+/* Liste des rendez-vous */
+main.col{padding-top:8px;padding-bottom:120px}
+.status-line{font-size:13px;color:var(--muted);margin:12px 0 0}
+.list{list-style:none;margin:0;padding:0}
+.item{display:grid;grid-template-columns:58px 1fr auto;gap:2px 12px;padding:16px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.item:hover .client{color:var(--accent)}
+.item .time{font-variant-numeric:tabular-nums;font-weight:600;font-size:15px;line-height:1.3}
+.item .time small{display:block;font-weight:400;color:var(--muted)}
+.item .time.loose{font-weight:500;color:var(--muted);font-size:13px}
+.item .main{min-width:0}
+.item .client{font-weight:600;font-size:17px;line-height:1.3}
+.item .meta{color:var(--muted);font-size:14px;margin-top:2px}
+.item .meta a{color:inherit;text-decoration-color:var(--line);text-underline-offset:3px;white-space:nowrap}
+.item .flag{font-size:13px;margin-top:4px;color:var(--warn)}
+.item .flag.bad{color:var(--bad)}
+.item .side{text-align:right;font-size:13px;color:var(--muted);display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.item:hover .edit-hint{color:var(--accent)}
+.tag{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.tag::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c)}
+.empty{color:var(--muted);padding:28px 0;margin:0}
+.link{background:none;border:0;padding:0;color:var(--accent);font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.tools{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:20px;font-size:14px}
+
+/* Bouton d'ajout */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:5;background:linear-gradient(to top,var(--bg) 70%,transparent);padding-top:20px;padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
+.primary{width:100%;border:0;border-radius:12px;background:var(--accent);color:var(--on-accent);font-weight:600;font-size:16px;padding:15px}
+.primary:hover{filter:brightness(.96)}
+.primary[disabled]{opacity:.6}
+
+/* Onglet Salon */
+.salon h2{font:700 22px/1.2 var(--f-title);margin:28px 0 8px}
+.salon h3{font-size:14px;font-weight:500;color:var(--muted);margin:18px 0 4px}
+.salon ul{list-style:none;margin:0;padding:0}
+.salon li{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.salon li .k{min-width:58px;font-variant-numeric:tabular-nums;font-weight:600}
+.salon li .v{min-width:0}
+.salon li .v small{display:block;color:var(--muted);font-size:13px}
+.salon li .r{margin-left:auto;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.salon p{color:var(--muted);font-size:14px;margin:4px 0}
+.salon details{border-bottom:1px solid var(--line)}
+.salon summary{padding:12px 0;font-weight:500;cursor:pointer}
+.salon details li:last-child{border-bottom:0}
+
+/* Fenêtre d'édition */
+dialog{border:0;padding:0;width:100%;max-width:560px;max-height:92vh;border-radius:16px;background:var(--surface);color:var(--fg)}
+dialog::backdrop{background:rgba(8,10,30,.45)}
+@media (max-width:600px){dialog{margin:auto 0 0;max-width:none;border-radius:16px 16px 0 0;max-height:94vh}}
+.sheet{display:flex;flex-direction:column;max-height:inherit}
+.sheet header{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--line)}
+.sheet header h2{font:700 20px var(--f-title);margin:0}
+.x{background:none;border:0;font-size:24px;line-height:1;color:var(--muted);padding:4px}
+.sheet .body{overflow-y:auto;padding:16px 18px 18px;display:grid;gap:16px}
+.field{display:grid;gap:6px}
+.field>span,.field legend{font-size:13px;font-weight:500;color:var(--muted);padding:0}
+fieldset.field{border:0;margin:0;padding:0;min-width:0}
+.input{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:11px 12px;min-width:0}
+textarea.input{resize:vertical;min-height:64px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.choices{display:flex;flex-wrap:wrap;gap:8px}
+.choices label{position:relative}
+.choices input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.choices span{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:14px;background:var(--bg)}
+.choices input:checked+span{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.choices input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.contacts{display:grid;gap:14px}
+.contact{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center}
+.contact .role{grid-column:1/3}
+.contact .rm{grid-row:1;grid-column:3;background:none;border:0;color:var(--muted);font-size:20px;padding:4px 6px}
+.sheet footer{display:flex;align-items:center;gap:10px;padding:14px 18px max(14px,env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+.sheet footer .primary{width:auto;flex:1}
+.danger{background:none;border:0;color:var(--bad);font-weight:500;padding:10px 4px}
+.form-error{color:var(--bad);font-size:14px;margin:0}
+
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 14px;border-radius:10px;font-size:14px;z-index:20}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<section class="login" id="home">
-  <div class="login-card">
-    <span class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="yg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--y1)"/><stop offset="1" stop-color="var(--y2)"/></linearGradient></defs><path fill="url(#yg)" d="M3 4h7.2l5.8 9.6L21.8 4H29L19.6 19.2V28h-7.2v-8.8z"/></svg><span>YOOBIC</span></span>
-    <span class="ribbon">Tech for Retail 2026 · Paris Expo · Hall 7.2</span>
-    <h1>Agenda des AM</h1>
-    <p>Qui êtes-vous ? Choisissez votre profil pour voir et noter vos rendez-vous.</p>
-    <div class="profiles" id="profiles"></div>
-    <p class="login-err" id="home-error" hidden></p>
+
+<section id="home" class="home">
+  <div class="col">
+    <span class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="yg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--y1)"/><stop offset="1" stop-color="var(--y2)"/></linearGradient></defs><path fill="url(#yg)" d="M3 4h7.2l5.8 9.6L21.8 4H29L19.6 19.2V28h-7.2v-8.8z"/></svg>YOOBIC</span>
+    <h1>Tech for Retail</h1>
+    <p class="sub">30 nov. et 1er déc. · Paris Expo, Hall 7.2</p>
+    <h2>Qui êtes-vous ?</h2>
+    <ul class="people" id="profiles"></ul>
+    <p class="notice" id="home-notice" hidden></p>
   </div>
 </section>
 
 <div id="app" hidden>
-<header class="top">
-  <div class="brandbar"><div class="wrap">
-    <span class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="yg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--y1)"/><stop offset="1" stop-color="var(--y2)"/></linearGradient></defs><path fill="url(#yg2)" d="M3 4h7.2l5.8 9.6L21.8 4H29L19.6 19.2V28h-7.2v-8.8z"/></svg><span>YOOBIC</span></span>
-    <div class="userbar"><span id="who"></span><button class="btn back" id="switch-btn">← Changer de profil</button></div>
-  </div></div>
-  <div class="hero"><div class="wrap">
-    <div>
-      <span class="ribbon">Paris Expo Porte de Versailles · Hall 7.2</span>
-      <h1>Tech for Retail : agenda des AM</h1>
-      <div class="meta">Lundi 30 novembre et mardi 1er décembre 2026</div>
-    </div>
-    <div class="kpis" id="kpis"></div>
-  </div></div>
-</header>
-
-<nav class="filters" id="filters-nav" aria-label="Filtrer par AM"><div class="wrap" id="filters"></div></nav>
-
-<main><div class="wrap">
-  <div class="am-banner" id="banner"></div>
-
-  <div class="import-box" id="import-box" hidden>
-    <strong>Aucun rendez-vous pour l'instant</strong>
-    <p>Ajoutez-en un avec « + Nouveau rendez-vous », ou importez le fichier de départ (.json) fourni à part.</p>
-    <div><label class="btn" for="import-file">Importer un fichier JSON</label><input type="file" id="import-file" accept="application/json,.json" hidden></div>
-  </div>
-
-  <section class="add-panel" id="add-panel" hidden>
-    <form id="add-form" novalidate>
-      <div class="add-head"><h2 id="f-title">Nouveau rendez-vous</h2><button type="button" class="btn" id="add-cancel">Annuler</button></div>
-      <div class="fgrid">
-        <label>Client / enseigne<input id="f-client" autocomplete="off" placeholder="ex. Decathlon"></label>
-        <label>Jour<select id="f-day"><option value="lun">Lundi 30 nov.</option><option value="mar">Mardi 1er déc.</option><option value="">Jour à confirmer</option></select></label>
-        <label>Début<input type="time" id="f-start" step="300"></label>
-        <label>Fin<input type="time" id="f-end" step="300"></label>
-        <label>Statut<select id="f-status"><option value="ok">Confirmé</option><option value="heure">Heure à confirmer</option><option value="incertain">Présence incertaine</option><option value="jour">Jour à confirmer</option></select></label>
-        <label>Créneau approximatif (sans heure précise)<input id="f-window" autocomplete="off" placeholder="ex. Après-midi"></label>
+  <header class="bar">
+    <div class="col">
+      <div class="row1">
+        <button class="back" id="back" type="button" aria-label="Changer de profil">‹ Profils</button>
+        <div class="who" id="who"></div>
+        <select id="am-filter" aria-label="Afficher les rendez-vous de" hidden></select>
       </div>
-      <fieldset><legend>AM présents</legend><div class="checks" id="f-ams"></div></fieldset>
-      <fieldset><legend>Interlocuteurs</legend><div id="f-contacts" style="display:grid;gap:8px"></div>
-        <div><button type="button" class="btn" id="f-add-contact">+ Ajouter un interlocuteur</button></div></fieldset>
-      <label class="wide">Note<input id="f-note" autocomplete="off" placeholder="ex. Rencontré sur le stand, veut une démo"></label>
-      <div class="form-foot"><p class="err" id="f-error" hidden></p><button type="submit" class="btn primary" id="f-submit">Enregistrer le rendez-vous</button></div>
-    </form>
-  </section>
-
-  <div class="days" id="days"></div>
-
-  <section class="watch" id="watch">
-    <header>
-      <h2>Concurrents et partenaires sur le salon</h2>
-      <p>D'après la liste des exposants et intervenants de techforretail.com, consultée le 26/11/2026.</p>
-    </header>
-    <div class="tables">
-      <div class="tbl-wrap"><h3>Concurrents</h3><table id="t-comp"></table></div>
-      <div class="tbl-wrap"><h3>Partenaires</h3><table id="t-part"></table></div>
+      <nav class="tabs" id="tabs" role="tablist"></nav>
     </div>
-  </section>
+  </header>
 
-  <section class="watch" id="confs-sec">
-    <header>
-      <h2>Conférences clés</h2>
-      <p>Les talks où interviennent des enseignes et des partenaires. Utile pour croiser les interlocuteurs entre deux rendez-vous.</p>
-    </header>
-    <div class="days" id="confs"></div>
-  </section>
+  <main class="col">
+    <p class="status-line" id="status-line" hidden></p>
+    <section id="agenda">
+      <ol class="list" id="list"></ol>
+      <p class="empty" id="empty" hidden></p>
+      <div class="tools" id="tools"></div>
+      <input type="file" id="import-file" accept="application/json,.json" hidden>
+    </section>
+    <section id="salon" class="salon" hidden></section>
+  </main>
 
-  <section class="watch" id="brands-sec">
-    <header>
-      <h2>Enseignes qui interviennent</h2>
-      <p>Les décideurs présents sur le salon, classés par secteur. « RDV prévu » signale les enseignes avec qui un rendez-vous est déjà calé.</p>
-    </header>
-    <div class="tables" id="brands"></div>
-  </section>
-</div></main>
+  <div class="dock" id="dock"><div class="col"><button class="primary" id="add" type="button">Ajouter un rendez-vous</button></div></div>
 </div>
+
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <form class="sheet" id="form" novalidate>
+    <header><h2 id="sheet-title">Nouveau rendez-vous</h2><button type="button" class="x" id="close" aria-label="Fermer">×</button></header>
+    <div class="body">
+      <label class="field"><span>Client</span><input class="input" id="f-client" autocomplete="off" placeholder="ex. Decathlon"></label>
+      <fieldset class="field"><legend>Jour</legend>
+        <div class="choices">
+          <label><input type="radio" name="day" value="lun"><span>Lun. 30</span></label>
+          <label><input type="radio" name="day" value="mar"><span>Mar. 1er</span></label>
+          <label><input type="radio" name="day" value=""><span>À définir</span></label>
+        </div>
+      </fieldset>
+      <div class="pair">
+        <label class="field"><span>Début</span><input class="input" type="time" id="f-start" step="300"></label>
+        <label class="field"><span>Fin</span><input class="input" type="time" id="f-end" step="300"></label>
+      </div>
+      <label class="field"><span>Sans heure précise ? Créneau</span><input class="input" id="f-window" autocomplete="off" placeholder="ex. Après-midi"></label>
+      <fieldset class="field"><legend>Qui y va</legend><div class="choices" id="f-ams"></div></fieldset>
+      <div class="field"><span>Interlocuteurs</span>
+        <div class="contacts" id="f-contacts"></div>
+        <div><button type="button" class="link" id="f-add-contact">Ajouter un interlocuteur</button></div>
+      </div>
+      <label class="field"><span>Statut</span>
+        <select class="input" id="f-status">
+          <option value="ok">Confirmé</option><option value="heure">Heure à confirmer</option>
+          <option value="incertain">Présence incertaine</option><option value="jour">Jour à confirmer</option>
+        </select>
+      </label>
+      <label class="field"><span>Note</span><textarea class="input" id="f-note" rows="2"></textarea></label>
+      <p class="form-error" id="f-error" hidden></p>
+    </div>
+    <footer>
+      <button type="button" class="danger" id="f-delete" hidden>Supprimer</button>
+      <button type="submit" class="primary" id="f-submit">Enregistrer</button>
+    </footer>
+  </form>
+</dialog>
 
 <script type="module" src="js/app.js"></script>
 </body>
