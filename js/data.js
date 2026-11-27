@@ -4,7 +4,7 @@
 /* Membres de l'équipe : l'id sert dans les liens (#camille) et dans les rendez-vous. */
 export const AMS = [
   {id:"william",   name:"William",     presence:"Présent lundi et mardi, journée complète."},
-  {id:"thibault", name:"Thibault F", presence:"Rendez-vous pas encore partagés."},
+  {id:"thibault", name:"Thibault F", presence:"Présent lundi toute la journée et mardi après-midi."},
   {id:"camille",  name:"Camille",    presence:"Présente à partir de lundi 11h30."},
   {id:"luisa",    name:"Luisa",      presence:"Rendez-vous lundi et mardi."},
   {id:"jc",       name:"Jean-Charles", presence:"Voit les rendez-vous de toute l'équipe."},

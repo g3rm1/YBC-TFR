@@ -3,8 +3,8 @@
    - Un AM voit ses rendez-vous ; Jean-Charles voit ceux de toute l'équipe (filtrable par personne).
    - Toucher un rendez-vous l'ouvre pour le modifier ou le supprimer.
    - Les rendez-vous passent par js/store.js (fonction Scaleway, ou appareil en mode test). */
-import { AMS, COMPETITORS, PARTNERS, CONFS, BRANDS, STATUS } from "./data.js?v=20261128b";
-import * as store from "./store.js?v=20261128b";
+import { AMS, COMPETITORS, PARTNERS, CONFS, BRANDS, STATUS } from "./data.js?v=20261128c";
+import * as store from "./store.js?v=20261128c";
 
 /* ---------- Utilitaires ---------- */
 const $ = id => document.getElementById(id);
@@ -97,7 +97,7 @@ function mine() {
 function inTab(list, t) {
   return list.filter(m => (t === "tbd" ? !m.day : m.day === t));
 }
-const byTime = (a, b) => (a.start ? 0 : 1) - (b.start ? 0 : 1) || toMin(a.sort) - toMin(b.sort);
+const byTime = (a, b) => toMin(a.sort) - toMin(b.sort) || (a.start ? 0 : 1) - (b.start ? 0 : 1);
 
 /* ---------- Rendu ---------- */
 function renderHeader() {

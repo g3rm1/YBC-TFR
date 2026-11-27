@@ -2,7 +2,7 @@
    - Mode "remote" : API_URL renseignée dans config.js, les rendez-vous sont lus et écrits
      via la fonction Scaleway (scaleway/handler.py), partagés par toute l'équipe.
    - Mode "local"  : API_URL vide, les rendez-vous restent dans le navigateur (mode test). */
-import { API_URL } from "../config.js?v=20261128b";
+import { API_URL } from "../config.js?v=20261128c";
 
 export const mode = API_URL ? "remote" : "local";
 const base = API_URL.replace(/\/+$/, "");
