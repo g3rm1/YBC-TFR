@@ -2,13 +2,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Compte Google vérifié et adresse en @yoobic.com uniquement.
-    function isYoobic() {
-      return request.auth != null
-        && request.auth.token.email_verified == true
-        && request.auth.token.email.lower().matches('.*@yoobic[.]com$');
-    }
-
+    // Pas de connexion : toute personne qui a le lien du site peut lire et écrire
+    // les rendez-vous. Les règles limitent seulement la forme des données.
     function validRdv(d) {
       return d.keys().hasOnly(['client','ams','day','start','end','window','status','contacts','note',
                                'seed','alert','createdBy','createdAt','updatedBy','updatedAt'])
@@ -19,8 +14,8 @@ service cloud.firestore {
     }
 
     match /rdv/{id} {
-      allow read, delete: if isYoobic();
-      allow create, update: if isYoobic() && validRdv(request.resource.data);
+      allow read, delete: if true;
+      allow create, update: if validRdv(request.resource.data);
     }
 
     // Tout le reste est fermé.

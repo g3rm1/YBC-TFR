@@ -1,13 +1,13 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, ALLOWED_DOMAIN } from "./firebase-config.js";
+// Firebase est chargé plus bas, à la demande : si le réseau le bloque, l'écran d'accueil fonctionne quand même.
+const FB="https://www.gstatic.com/firebasejs/10.12.2/";
+let collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, writeBatch;
+import { firebaseConfig } from "./firebase-config.js";
 
 /* =====================================================================
    Agenda AM Tech for Retail 2026
-   - Connexion Google réservée aux comptes @ALLOWED_DOMAIN (vérifié ici ET
-     côté serveur par les règles Firestore, voir firestore.rules).
-   - Les rendez-vous et contacts vivent dans Firestore, pas dans ce dépôt.
+   - Pas de connexion : chacun choisit son prénom sur l'écran d'accueil.
+   - Les rendez-vous et contacts vivent dans Firestore (collection "rdv"),
+     pas dans ce dépôt public. Règles : voir firestore.rules.
    ===================================================================== */
 const PHONES = {};
 
@@ -169,7 +169,7 @@ function renderBanner(){
   const canAdd = dbState!=="off" && canWrite!==false;
   el.innerHTML += `<div class="actions">${canAdd?`<button class="btn primary" id="add-open">+ Nouveau rendez-vous</button>`:""}<button class="btn" id="ask">Copier la demande de numéros pour JC</button></div>`;
   const msg = dbState==="slow" ? "Les rendez-vous ajoutés depuis la page ne sont pas encore chargés. Vérifiez votre connexion."
-    : dbState==="off" ? "Les rendez-vous n'ont pas pu être chargés. Rechargez la page ou reconnectez-vous."
+    : dbState==="off" ? "Les rendez-vous n'ont pas pu être chargés. Rechargez la page."
     : "";
   if(msg) el.innerHTML += `<p class="sync">${esc(msg)}</p>`;
 }
@@ -341,7 +341,7 @@ $("add-form").addEventListener("submit", async e=>{
       closeForm(); toast("Rendez-vous ajouté");
     }
   }catch(err){
-    formError(err&&err.code==="permission-denied" ? "Enregistrement refusé : vérifiez que vous êtes connecté avec votre compte @"+ALLOWED_DOMAIN+" et que les champs ne sont pas trop longs."
+    formError(err&&err.code==="permission-denied" ? "Enregistrement refusé : un champ est peut-être trop long (client 120 caractères, note 300)."
       : "L'enregistrement a échoué. Réessayez dans un instant.");
   }finally{ btn.disabled=false; }
 });
@@ -368,51 +368,48 @@ function render(){ computeConflicts(); renderFilters(); renderKpis(); renderBann
 function fromHash(){ const h=location.hash.slice(1); view=VIEWS.includes(h)?h:"tous"; render(); }
 
 
-/* ---------- Authentification ---------- */
-if(!firebaseConfig || String(firebaseConfig.apiKey||"").startsWith("REMPLACER")){
-  showLogin("Site pas encore configuré : renseignez firebase-config.js (voir README).");
-  $("login-btn").disabled=true;
-  throw new Error("firebase-config.js non renseigné");
-}
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-db = getFirestore(app);
-const provider = new GoogleAuthProvider();
-provider.setCustomParameters({ hd: ALLOWED_DOMAIN, prompt: "select_account" });
+/* ---------- Profil (pas de connexion : chacun choisit son prénom) ---------- */
+const PROFILE_KEY="tfr-profile";
+let profile=null;
+try{ const p=localStorage.getItem(PROFILE_KEY); if(p && VIEWS.includes(p)) profile=p; }catch(e){}
+function currentEmail(){ return profile && amById[profile] ? amById[profile].name : "Équipe"; }
 
-const isAllowed = u => !!(u && u.emailVerified && typeof u.email==="string" && u.email.toLowerCase().endsWith("@"+ALLOWED_DOMAIN));
-function currentEmail(){ return auth.currentUser ? auth.currentUser.email : ""; }
-function showLogin(msg){
-  $("app").hidden=true; $("login").hidden=false;
-  $("login-error").textContent=msg||""; $("login-error").hidden=!msg;
-}
-function showApp(u){
-  $("login").hidden=true; $("app").hidden=false;
-  $("who").textContent=u.email;
-}
+$("profiles").innerHTML=AMS.map(a=>`<button class="profile-btn" type="button" data-profile="${a.id}" style="--c:var(--am-${a.id})"><span class="dot"></span><span>${esc(a.name)}<small>${esc(a.presence)}</small></span></button>`).join("");
 
-$("login-btn").addEventListener("click", async ()=>{
-  $("login-error").hidden=true;
-  try{ await signInWithPopup(auth, provider); }
-  catch(err){
-    if(err && (err.code==="auth/popup-blocked" || err.code==="auth/operation-not-supported-in-this-environment")){
-      try{ await signInWithRedirect(auth, provider); }catch(e){ showLogin("La connexion a échoué. Réessayez."); }
-    } else if(err && err.code!=="auth/popup-closed-by-user" && err.code!=="auth/cancelled-popup-request"){
-      showLogin("La connexion a échoué. Réessayez.");
-    }
-  }
+function showHome(){ $("app").hidden=true; $("home").hidden=false; }
+function showApp(){
+  $("home").hidden=true; $("app").hidden=false;
+  $("who").textContent = profile && amById[profile] ? "Profil : "+amById[profile].name : "Vue d'ensemble";
+}
+function chooseProfile(p){
+  profile = p==="tous" ? null : p;
+  try{ profile ? localStorage.setItem(PROFILE_KEY, profile) : localStorage.removeItem(PROFILE_KEY); }catch(e){}
+  showApp();
+  if(location.hash==="#"+p) fromHash(); else location.hash=p;
+}
+document.addEventListener("click", e=>{
+  const b=e.target.closest("[data-profile]"); if(b){ chooseProfile(b.dataset.profile); return; }
+  if(e.target.id==="switch-btn"){ try{ localStorage.removeItem(PROFILE_KEY); }catch(_){} profile=null; history.replaceState(null,"",location.pathname); showHome(); }
 });
-$("logout-btn").addEventListener("click", ()=>signOut(auth));
 
-onAuthStateChanged(auth, async u=>{
-  if(!u){ stopSync(); showLogin(); return; }
-  if(!isAllowed(u)){
-    stopSync(); await signOut(auth);
-    showLogin("Accès réservé aux comptes @"+ALLOWED_DOMAIN+". Vous étiez connecté avec "+u.email+".");
-    return;
-  }
-  showApp(u); startSync();
-});
+/* ---------- Base de données ---------- */
+const configured = firebaseConfig && !String(firebaseConfig.apiKey||"").startsWith("REMPLACER");
+if(configured){
+  import(FB+"firebase-app.js").then(async ({initializeApp})=>{
+    const fs = await import(FB+"firebase-firestore.js");
+    ({collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, writeBatch} = fs);
+    db = fs.getFirestore(initializeApp(firebaseConfig));
+    startSync();
+  }).catch(()=>{ dbState="off"; render(); });
+} else {
+  dbState="off";
+  $("home-error").textContent="Site pas encore configuré : renseignez firebase-config.js (voir README).";
+  $("home-error").hidden=false;
+}
+
+if(location.hash.slice(1) && VIEWS.includes(location.hash.slice(1))) showApp();
+else if(profile){ showApp(); history.replaceState(null,"","#"+profile); }
+else showHome();
 
 /* ---------- Import initial (fichier JSON fourni à part, jamais commité) ---------- */
 $("import-file").addEventListener("change", async e=>{
@@ -449,5 +446,5 @@ document.addEventListener("click",e=>{
   if(e.target.id==="f-add-contact"){ contactRow(); return; }
   if(e.target.id==="ask") copy(askText(), e.target);
 });
-window.addEventListener("hashchange",fromHash);
-renderWatch(); fromHash();
+window.addEventListener("hashchange",()=>{ if(VIEWS.includes(location.hash.slice(1)) && $("app").hidden) showApp(); fromHash(); });
+renderWatch(); if(!$("app").hidden) fromHash();
