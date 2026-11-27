@@ -2,10 +2,10 @@
 
 Agenda partagé des rendez-vous des AM Yoobic sur Tech for Retail (30 nov. – 1er déc. 2026, Paris Expo, Hall 7.2).
 
-- **Accueil** : chacun choisit son prénom (William, Thibault F, Camille, Luisa, JC, Anna pour les tests). Pas de connexion.
+- **Accueil** : chacun choisit son prénom (William, Thibault F, Camille, Luisa, Jean-Charles, Anna pour les tests). Pas de connexion.
 - **Page AM** : ses rendez-vous par jour (onglets Lun. 30 / Mar. 1er), le bouton « Ajouter un rendez-vous », et « ‹ Profils » pour revenir à l'accueil.
 - **Modifier** : toucher un rendez-vous l'ouvre pour le modifier ou le supprimer.
-- **JC** : les rendez-vous de toute l'équipe, avec un filtre par personne.
+- **Jean-Charles** : les rendez-vous de toute l'équipe, avec un filtre par personne.
 - **Onglet Salon** : concurrents, partenaires, conférences et enseignes.
 - **Stockage** : les rendez-vous sont dans un bucket **Scaleway Object Storage**, via une petite fonction Scaleway. Ils ne sont jamais dans ce dépôt public.
 

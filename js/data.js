@@ -7,7 +7,7 @@ export const AMS = [
   {id:"thibault", name:"Thibault F", presence:"Rendez-vous pas encore partagés."},
   {id:"camille",  name:"Camille",    presence:"Présente à partir de lundi 11h30."},
   {id:"luisa",    name:"Luisa",      presence:"Rendez-vous lundi et mardi."},
-  {id:"jc",       name:"JC",         presence:"Voit les rendez-vous de toute l'équipe."},
+  {id:"jc",       name:"Jean-Charles", presence:"Voit les rendez-vous de toute l'équipe."},
   {id:"anna",     name:"Anna",       presence:"Profil de test."}
 ];
 
@@ -35,7 +35,7 @@ export const PARTNERS = [
   {n:"Skeepers (Avis Vérifiés)", presence:"present", stand:"G32", info:"Si c'est eux qu'on visait par « skeepers »"},
   {n:"Accenture", presence:"present", stand:"C72", info:"Sponsor platinum, départ des Retail Tours ; talks lun 11h35 et mar 14h40"},
   {n:"Capgemini", presence:"absent", info:"Pas exposant"},
-  {n:"Wefix", presence:"absent", info:"Pas exposant ; rendez-vous avec Jeremy Delgery à caler avec JC"}
+  {n:"Wefix", presence:"absent", info:"Pas exposant ; rendez-vous avec Jeremy Delgery à caler avec Jean-Charles"}
 ];
 
 /* Conférences clés */

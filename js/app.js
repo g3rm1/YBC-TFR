@@ -1,6 +1,6 @@
 /* Agenda des AM, Tech for Retail 2026.
    - Accueil : chacun choisit son prénom (pas de connexion).
-   - Un AM voit ses rendez-vous ; JC voit ceux de toute l'équipe (filtrable par personne).
+   - Un AM voit ses rendez-vous ; Jean-Charles voit ceux de toute l'équipe (filtrable par personne).
    - Toucher un rendez-vous l'ouvre pour le modifier ou le supprimer.
    - Les rendez-vous passent par js/store.js (fonction Scaleway, ou appareil en mode test). */
 import { AMS, COMPETITORS, PARTNERS, CONFS, BRANDS, STATUS } from "./data.js";
@@ -25,7 +25,7 @@ const TABS = [
 let meetings = [];
 let syncState = "loading";       // loading | ready | error
 let profile = null;              // AM choisi sur l'accueil
-let who = "tous";                // filtre de JC : "tous" ou un id d'AM
+let who = "tous";                // filtre de Jean-Charles : "tous" ou un id d'AM
 let tab = defaultTab();
 let editing = null;              // rendez-vous ouvert dans la fenêtre d'édition
 
