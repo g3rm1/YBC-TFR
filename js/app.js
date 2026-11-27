@@ -3,8 +3,8 @@
    - Un AM voit ses rendez-vous ; Jean-Charles voit ceux de toute l'équipe (filtrable par personne).
    - Toucher un rendez-vous l'ouvre pour le modifier ou le supprimer.
    - Les rendez-vous passent par js/store.js (fonction Scaleway, ou appareil en mode test). */
-import { AMS, COMPETITORS, PARTNERS, CONFS, BRANDS, STATUS } from "./data.js?v=20261128";
-import * as store from "./store.js?v=20261128";
+import { AMS, COMPETITORS, PARTNERS, CONFS, BRANDS, STATUS } from "./data.js?v=20261128b";
+import * as store from "./store.js?v=20261128b";
 
 /* ---------- Utilitaires ---------- */
 const $ = id => document.getElementById(id);
@@ -25,13 +25,14 @@ const TABS = [
 let meetings = [];
 let syncState = "loading";       // loading | ready | error
 let profile = null;              // AM choisi sur l'accueil
-let who = "tous";                // filtre de Jean-Charles : "tous" ou un id d'AM
+let picked = new Set();         // vue de Jean-Charles : personnes affichées (vide = toute l'équipe)
 let tab = defaultTab();
 let editing = null;              // rendez-vous ouvert dans la fenêtre d'édition
 
 try { const p = localStorage.getItem(PROFILE_KEY); if (amById[p]) profile = p; } catch (e) {}
 const isTeam = () => profile === "jc";
-const shownAm = () => (isTeam() ? who : profile);
+// Personnes dont on affiche les rendez-vous ; null = toute l'équipe.
+const shownAms = () => (!isTeam() ? [profile] : picked.size ? [...picked] : null);
 
 function defaultTab() {
   const d = new Date();
@@ -90,8 +91,8 @@ function conflictsOf(m) {
     && toMin(m.start) < toMin(o.end) && toMin(o.start) < toMin(m.end)).map(o => o.client);
 }
 function mine() {
-  const a = shownAm();
-  return a === "tous" ? meetings : meetings.filter(m => m.ams.includes(a));
+  const ams = shownAms();
+  return ams ? meetings.filter(m => m.ams.some(a => ams.includes(a))) : meetings;
 }
 function inTab(list, t) {
   return list.filter(m => (t === "tbd" ? !m.day : m.day === t));
@@ -102,12 +103,12 @@ const byTime = (a, b) => (a.start ? 0 : 1) - (b.start ? 0 : 1) || toMin(a.sort) 
 function renderHeader() {
   const a = amById[profile];
   $("who").innerHTML = `<span class="swatch" style="--c:var(--am-${a.id})"></span>${esc(a.name)}`;
-  const sel = $("am-filter");
-  sel.hidden = !isTeam();
+  const pick = $("am-filter");
+  pick.hidden = !isTeam();
   if (isTeam()) {
-    sel.innerHTML = `<option value="tous">Toute l'équipe</option>` +
-      AMS.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
-    sel.value = who;
+    const count = id => meetings.filter(m => m.ams.includes(id)).length;
+    pick.innerHTML = `<button type="button" data-pick="all" aria-pressed="${picked.size === 0}">Toute l'équipe<span class="n">${meetings.length}</span></button>` +
+      AMS.map(x => `<button type="button" data-pick="${x.id}" aria-pressed="${picked.has(x.id)}"><span class="swatch" style="--c:var(--am-${x.id})"></span>${esc(x.name)}<span class="n">${count(x.id)}</span></button>`).join("");
   }
   const list = mine();
   $("tabs").innerHTML = TABS.filter(t => t.id !== "tbd" || inTab(list, "tbd").length || tab === "tbd").map(t => {
@@ -128,7 +129,7 @@ function itemHtml(m) {
   if (m.status !== "ok") flags.push(`<div class="flag${m.status === "incertain" ? " bad" : ""}">${STATUS[m.status][1]}</div>`);
   const clash = conflictsOf(m);
   if (clash.length) flags.push(`<div class="flag bad">Même horaire que ${esc(clash.join(", "))}</div>`);
-  const others = m.ams.filter(a => a !== shownAm());
+  const others = isTeam() ? m.ams : m.ams.filter(a => a !== profile);
   const tags = others.map(a => `<span class="tag" style="--c:var(--am-${a})">${esc(amById[a].name)}</span>`).join("");
   return `<li class="item" data-id="${esc(m.id)}" tabindex="0" role="button" aria-label="Voir ${esc(m.client)}">
     ${time}
@@ -254,7 +255,7 @@ function openSheet(m) {
   const del = $("f-delete");
   del.hidden = !m; delete del.dataset.armed; del.textContent = "Supprimer";
 
-  const selected = m ? m.ams : [shownAm() === "tous" ? profile : shownAm()];
+  const selected = m ? m.ams : (shownAms() || [profile]);
   $("f-ams").innerHTML = AMS.map(a =>
     `<label><input type="checkbox" value="${a.id}" ${selected.includes(a.id) ? "checked" : ""}><span>${esc(a.name)}</span></label>`).join("");
   $("f-contacts").innerHTML = "";
@@ -365,7 +366,7 @@ function showApp() {
   render();
 }
 function choose(p) {
-  profile = p; who = "tous";
+  profile = p; picked = new Set();
   try { localStorage.setItem(PROFILE_KEY, p); } catch (e) {}
   showApp();
 }
@@ -396,7 +397,16 @@ document.addEventListener("keydown", e => {
   const it = e.target.closest && e.target.closest(".item");
   if (it && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); it.click(); }
 });
-$("am-filter").addEventListener("change", e => { who = e.target.value; render(); });
+$("am-filter").addEventListener("click", e => {
+  const b = e.target.closest("[data-pick]");
+  if (!b) return;
+  const id = b.dataset.pick;
+  if (id === "all") picked.clear();
+  else if (picked.has(id)) picked.delete(id);
+  else picked.add(id);
+  if (picked.size === AMS.length) picked.clear();   // tout le monde coché = toute l'équipe
+  render();
+});
 $("sheet").addEventListener("click", e => { if (e.target === $("sheet")) closeSheet(); });   // clic hors de la fenêtre
 $("detail").addEventListener("click", e => { if (e.target === $("detail")) closeDetail(); });
 

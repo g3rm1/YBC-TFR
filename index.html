@@ -56,7 +56,11 @@ button{cursor:pointer}
 .back{background:none;border:0;padding:8px 8px 8px 0;font-size:15px;color:var(--muted)}
 .back:hover{color:var(--fg)}
 .who{font-weight:600;font-size:17px;margin-right:auto;display:flex;align-items:center;gap:8px;min-width:0}
-#am-filter{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 8px;font-size:14px;max-width:50%}
+.picker{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 10px}
+.picker button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 11px;font-size:14px;font-weight:500}
+.picker button:hover{border-color:var(--muted)}
+.picker button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.picker .n{font-size:12px;opacity:.65;font-variant-numeric:tabular-nums}
 .tabs{display:flex;gap:4px}
 .tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px 9px;font-weight:500;color:var(--muted)}
 .tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--fg)}
@@ -177,8 +181,8 @@ textarea.input{resize:vertical;min-height:64px}
       <div class="row1">
         <button class="back" id="back" type="button" aria-label="Changer de profil">‹ Profils</button>
         <div class="who" id="who"></div>
-        <select id="am-filter" aria-label="Afficher les rendez-vous de" hidden></select>
       </div>
+      <div class="picker" id="am-filter" role="group" aria-label="Afficher les rendez-vous de" hidden></div>
       <nav class="tabs" id="tabs" role="tablist"></nav>
     </div>
   </header>
@@ -244,7 +248,7 @@ textarea.input{resize:vertical;min-height:64px}
 </dialog>
 
 <!-- Changer v=… à chaque mise à jour du JS : force les navigateurs à recharger les scripts. -->
-<script type="module" src="js/app.js?v=20261128"></script>
+<script type="module" src="js/app.js?v=20261128b"></script>
 <script>
   // Si le script n'a pas pu démarrer (cache, réseau), on le dit au lieu d'afficher une page vide.
   setTimeout(function () {
