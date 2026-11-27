@@ -1,0 +1,4 @@
+# Données de contacts : ne jamais les commiter (dépôt public)
+*.json
+!firebase.json
+.DS_Store
