@@ -2,41 +2,61 @@
 
 Agenda partagé des rendez-vous des AM Yoobic sur Tech for Retail (30 nov. – 1er déc. 2026, Paris Expo, Hall 7.2).
 
-- **Pas de connexion** : l'écran d'accueil propose les 5 prénoms (William, Thibault F, Camille, Luisa, JC). Chacun choisit son profil, qui est retenu sur son téléphone.
-- Chacun peut ajouter, modifier et supprimer des rendez-vous. Les changements apparaissent en direct chez tout le monde.
-- Les rendez-vous sont stockés dans **Firestore** (Firebase), pas dans ce dépôt public.
-- Liens directs par profil : `#william`, `#thibault`, `#camille`, `#luisa`, `#jc`, ou `#tous` pour toute l'équipe.
+- **Accueil** : chacun choisit son prénom (William, Thibault F, Camille, Luisa, JC, Anna pour les tests). Pas de connexion.
+- **Page AM** : ses rendez-vous, le bouton « + Nouveau rendez-vous », et « ← Changer de profil » pour revenir à l'accueil.
+- **JC** : vue d'ensemble de toute l'équipe, regroupée par jour ou par AM.
+- **Stockage** : les rendez-vous sont dans un bucket **Scaleway Object Storage**, via une petite fonction Scaleway. Ils ne sont jamais dans ce dépôt public.
 
-## Fichiers
+## Architecture
+
+```
+Site (GitHub Pages)  →  Fonction Scaleway (scaleway/handler.py)  →  Bucket Object Storage (rdv/<id>.json)
+```
+
+La fonction garde la clé d'accès Scaleway côté serveur : le site n'en contient aucune.
 
 | Fichier | Rôle |
 |---|---|
-| `index.html` | Page, styles, écran d'accueil |
-| `app.js` | Logique : profils, synchronisation Firestore, agenda, formulaire |
-| `firebase-config.js` | Configuration du projet Firebase |
-| `firestore.rules` | Règles à coller dans la console Firebase |
+| `index.html` | Page et styles (direction artistique Yoobic) |
+| `config.js` | **Adresse de la fonction Scaleway** (`API_URL`). Vide = mode test sur l'appareil |
+| `js/app.js` | Interface : accueil, pages AM, vue d'ensemble, formulaire |
+| `js/store.js` | Lecture et écriture des rendez-vous (fonction Scaleway, ou appareil en mode test) |
+| `js/data.js` | Données fixes du salon : équipe, concurrents, partenaires, conférences, enseignes |
+| `scaleway/handler.py` | Code de la fonction Scaleway (Python, sans dépendance) |
 
-## Mise en place (une seule fois, ~10 min)
+## Mise en place sur Scaleway (~20 min)
 
-### 1. Créer le projet Firebase
-1. Allez sur https://console.firebase.google.com avec votre **compte Gmail personnel** (un compte d'entreprise peut bloquer la création de projet).
-2. **Créer un projet**, nommez-le (ex. `ybc-tfr`), désactivez Google Analytics.
-3. Sur l'accueil du projet, cliquez sur l'icône **`</>`** (Web), donnez un nom, ne cochez pas Hosting, **Enregistrer l'application**.
-4. Copiez le bloc `firebaseConfig` affiché et collez ses valeurs dans `firebase-config.js` à la place des `REMPLACER…`.
+### 1. Bucket
+**Object Storage → Créer un bucket** : nom `ybc-tfr-agenda` (ou autre), région **Paris (fr-par)**, visibilité **privée**.
 
-### 2. Créer la base et poser les règles
-1. **Firestore Database → Créer une base de données**, région Europe (ex. `eur3`), **mode production**.
-2. Onglet **Règles** : remplacez le contenu par celui de `firestore.rules`, puis **Publier**.
+### 2. Clé API
+**IAM → Applications → Créer une application** (ex. `agenda-tfr`), puis une **politique** qui lui donne `ObjectStorageFullAccess` sur le projet du bucket. Dans l'application, **Clés API → Générer une clé** : notez l'**Access Key** et la **Secret Key** (affichée une seule fois).
 
-### 3. Publier le site avec GitHub Pages
-1. **Settings → Pages → Source : Deploy from a branch**, branche **`main`**, dossier **`/ (root)`**, **Save**.
-2. Le site est en ligne sur **https://g3rm1.github.io/YBC-TFR/** après 1 à 2 minutes.
+### 3. Fonction
+1. **Serverless Functions → Créer un namespace** (région Paris).
+2. **Créer une fonction** :
+   - Runtime **Python** (3.11 ou plus récent).
+   - Code : importez le zip contenant `scaleway/handler.py` à la racine.
+   - Handler : `handler.handle`.
+   - Confidentialité : **Publique**.
+   - Variables d'environnement : `BUCKET` = nom du bucket, `REGION` = `fr-par`, `ALLOWED_ORIGIN` = `https://g3rm1.github.io`.
+   - Secrets : `SCW_ACCESS_KEY` et `SCW_SECRET_KEY` = les clés de l'étape 2.
+3. Déployez, puis copiez l'**endpoint** de la fonction (ex. `https://xxxx.functions.fnc.fr-par.scw.cloud`).
 
-### 4. Importer les rendez-vous de départ
+Vérification : ouvrez `<endpoint>/rdv` dans le navigateur, la réponse doit être `{"items": []}`.
+
+### 4. Brancher le site
+Mettez l'endpoint dans `config.js` (`API_URL`), puis poussez sur `main`.
+
+### 5. GitHub Pages
+**Settings → Pages → Deploy from a branch**, branche `main`, dossier `/ (root)`. Site : **https://g3rm1.github.io/YBC-TFR/**.
+
+### 6. Rendez-vous de départ
 Ouvrez le site, choisissez un profil : la base étant vide, un encadré propose **Importer un fichier JSON**. Choisissez `rdv-initial.json` (fourni à part, à ne pas commiter).
 
 ## À savoir
 
-- Sans connexion, **toute personne qui a le lien** peut voir et modifier les rendez-vous, numéros de téléphone compris. Ne diffusez le lien qu'à l'équipe.
-- Le profil choisi est seulement un raccourci d'affichage, pas une sécurité : n'importe qui peut choisir n'importe quel prénom.
-- Après le salon, vous pouvez supprimer le projet Firebase pour effacer toutes les données.
+- Sans connexion, **toute personne qui a le lien** du site peut voir et modifier les rendez-vous, numéros compris. Ne le diffusez qu'à l'équipe.
+- La fonction vérifie chaque rendez-vous (champs connus, tailles limitées, AM existants) et n'accepte que les appels venant de `ALLOWED_ORIGIN` dans un navigateur.
+- Pour ajouter une personne : ajoutez-la dans `AMS` (`js/data.js`), dans `AM_IDS` (`scaleway/handler.py`, puis redéployez la fonction) et une couleur `--am-<id>` dans `index.html`.
+- Après le salon, videz ou supprimez le bucket pour effacer les données.
