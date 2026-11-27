@@ -78,7 +78,8 @@ main.col{padding-top:8px;padding-bottom:120px}
 .item .flag{font-size:13px;margin-top:4px;color:var(--warn)}
 .item .flag.bad{color:var(--bad)}
 .item .side{text-align:right;font-size:13px;color:var(--muted);display:flex;flex-direction:column;align-items:flex-end;gap:4px}
-.item:hover .edit-hint{color:var(--accent)}
+.item .chev{color:var(--muted);font-size:18px;line-height:1}
+.item:hover .chev{color:var(--accent)}
 .tag{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .tag::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c)}
 .empty{color:var(--muted);padding:28px 0;margin:0}
@@ -135,6 +136,24 @@ textarea.input{resize:vertical;min-height:64px}
 .danger{background:none;border:0;color:var(--bad);font-weight:500;padding:10px 4px}
 .form-error{color:var(--bad);font-size:14px;margin:0}
 
+.secondary{background:none;border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-weight:500}
+/* Fiche d'un rendez-vous (lecture) */
+.d-when{margin:0 0 4px;color:var(--muted);font-size:14px}
+.d-sec{display:grid;gap:6px}
+.d-sec h3{font-size:13px;font-weight:500;color:var(--muted);margin:0}
+.d-sec p{margin:0}
+.d-who{display:flex;flex-wrap:wrap;gap:6px 14px}
+.person{padding:10px 0;border-bottom:1px solid var(--line)}
+.person:last-child{border-bottom:0;padding-bottom:0}
+.person .nm{font-weight:600}
+.person .rl{color:var(--muted);font-size:14px}
+.person .tel{display:inline-flex;align-items:center;gap:12px;margin-top:4px}
+.person .tel a{font-size:17px;font-weight:600;color:var(--accent);text-decoration:none;font-variant-numeric:tabular-nums}
+.person .tel button{background:none;border:0;padding:0;color:var(--muted);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.person .none{font-size:14px;color:var(--warn);margin-top:2px}
+.alert{border-radius:10px;padding:10px 12px;background:var(--soft);font-size:14px;color:var(--warn)}
+.alert.bad{color:var(--bad)}
+.d-foot{font-size:13px;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 14px;border-radius:10px;font-size:14px;z-index:20}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -178,6 +197,14 @@ textarea.input{resize:vertical;min-height:64px}
   <div class="dock" id="dock"><div class="col"><button class="primary" id="add" type="button">Ajouter un rendez-vous</button></div></div>
 </div>
 
+<dialog id="detail" aria-labelledby="d-title">
+  <div class="sheet">
+    <header><div><p class="d-when" id="d-when"></p><h2 id="d-title"></h2></div><button type="button" class="x" id="d-close" aria-label="Fermer">×</button></header>
+    <div class="body" id="d-body"></div>
+    <footer><button type="button" class="secondary" id="d-close2">Fermer</button><button type="button" class="primary" id="d-edit">Modifier</button></footer>
+  </div>
+</dialog>
+
 <dialog id="sheet" aria-labelledby="sheet-title">
   <form class="sheet" id="form" novalidate>
     <header><h2 id="sheet-title">Nouveau rendez-vous</h2><button type="button" class="x" id="close" aria-label="Fermer">×</button></header>
@@ -217,7 +244,7 @@ textarea.input{resize:vertical;min-height:64px}
 </dialog>
 
 <!-- Changer v=… à chaque mise à jour du JS : force les navigateurs à recharger les scripts. -->
-<script type="module" src="js/app.js?v=20261127"></script>
+<script type="module" src="js/app.js?v=20261128"></script>
 <script>
   // Si le script n'a pas pu démarrer (cache, réseau), on le dit au lieu d'afficher une page vide.
   setTimeout(function () {

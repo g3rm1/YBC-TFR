@@ -3,8 +3,8 @@
    - Un AM voit ses rendez-vous ; Jean-Charles voit ceux de toute l'équipe (filtrable par personne).
    - Toucher un rendez-vous l'ouvre pour le modifier ou le supprimer.
    - Les rendez-vous passent par js/store.js (fonction Scaleway, ou appareil en mode test). */
-import { AMS, COMPETITORS, PARTNERS, CONFS, BRANDS, STATUS } from "./data.js?v=20261127";
-import * as store from "./store.js?v=20261127";
+import { AMS, COMPETITORS, PARTNERS, CONFS, BRANDS, STATUS } from "./data.js?v=20261128";
+import * as store from "./store.js?v=20261128";
 
 /* ---------- Utilitaires ---------- */
 const $ = id => document.getElementById(id);
@@ -65,6 +65,7 @@ function normalize(d) {
     ams: ams.length ? ams : ["jc"],
     status: STATUS[d.status] ? d.status : "ok",
     contacts, note: str(d.note, 300),
+    createdBy: str(d.createdBy, 40), updatedBy: str(d.updatedBy, 40),
   };
 }
 
@@ -78,7 +79,7 @@ async function refresh() {
   }
   render();
 }
-setInterval(() => { if (store.mode === "remote" && !document.hidden && !$("sheet").open) refresh(); }, REFRESH_MS);
+setInterval(() => { if (store.mode === "remote" && !document.hidden && !$("sheet").open && !$("detail").open) refresh(); }, REFRESH_MS);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && store.mode === "remote") refresh(); });
 
 /* ---------- Calculs ---------- */
@@ -129,7 +130,7 @@ function itemHtml(m) {
   if (clash.length) flags.push(`<div class="flag bad">Même horaire que ${esc(clash.join(", "))}</div>`);
   const others = m.ams.filter(a => a !== shownAm());
   const tags = others.map(a => `<span class="tag" style="--c:var(--am-${a})">${esc(amById[a].name)}</span>`).join("");
-  return `<li class="item" data-id="${esc(m.id)}" tabindex="0" role="button" aria-label="Modifier ${esc(m.client)}">
+  return `<li class="item" data-id="${esc(m.id)}" tabindex="0" role="button" aria-label="Voir ${esc(m.client)}">
     ${time}
     <div class="main">
       <div class="client">${esc(m.client)}</div>
@@ -137,7 +138,7 @@ function itemHtml(m) {
       ${m.note ? `<div class="meta">${esc(m.note)}</div>` : ""}
       ${flags.join("")}
     </div>
-    <div class="side">${tags}<span class="edit-hint">Modifier ›</span></div>
+    <div class="side">${tags}<span class="chev" aria-hidden="true">›</span></div>
   </li>`;
 }
 
@@ -194,6 +195,41 @@ function renderSalon() {
     ${sectors.map(s => `<details><summary>${esc(s)}</summary><ul>${BRANDS.filter(b => b.s === s).map(b => row(null, b.e, b.w, b.c || "")).join("")}</ul></details>`).join("")}
     <p style="margin-top:16px">Source : techforretail.com, consulté le 26/11/2026.</p>`;
 }
+
+/* ---------- Fiche d'un rendez-vous (lecture seule) ---------- */
+let viewing = null;
+const DAY_LONG = { lun: "Lundi 30 novembre", mar: "Mardi 1er décembre" };
+
+function openDetail(m) {
+  viewing = m;
+  const when = m.start ? fmt(m.start) + (m.end ? " – " + fmt(m.end) : "") : (m.window || "Heure à définir");
+  $("d-when").textContent = (DAY_LONG[m.day] || "Jour à définir") + " · " + when;
+  $("d-title").textContent = m.client;
+
+  const parts = [];
+  if (m.status !== "ok") parts.push(`<div class="alert${m.status === "incertain" ? " bad" : ""}">${STATUS[m.status][1]}</div>`);
+  const clash = conflictsOf(m);
+  if (clash.length) parts.push(`<div class="alert bad">Même horaire que ${esc(clash.join(", "))}</div>`);
+
+  parts.push(`<section class="d-sec"><h3>Qui y va</h3><div class="d-who">${
+    m.ams.map(a => `<span class="tag" style="--c:var(--am-${a})">${esc(amById[a].name)}</span>`).join("")}</div></section>`);
+
+  if (m.contacts.length) {
+    parts.push(`<section class="d-sec"><h3>Interlocuteurs</h3><div>${m.contacts.map(c => {
+      const tel = c.phone
+        ? `<div class="tel"><a href="tel:${esc(c.phone.replace(/[^\d+]/g, ""))}">${esc(c.phone)}</a><button type="button" data-copy="${esc(c.phone)}">Copier</button></div>`
+        : c.nophone ? "" : `<div class="none">Numéro à récupérer</div>`;
+      return `<div class="person"><div class="nm">${esc(c.n)}</div>${c.r ? `<div class="rl">${esc(c.r)}</div>` : ""}${tel}</div>`;
+    }).join("")}</div></section>`);
+  }
+  if (m.note) parts.push(`<section class="d-sec"><h3>Note</h3><p>${esc(m.note)}</p></section>`);
+  const by = m.updatedBy ? "Modifié par " + m.updatedBy : m.createdBy ? "Ajouté par " + m.createdBy : "";
+  if (by) parts.push(`<p class="d-foot">${esc(by)}</p>`);
+
+  $("d-body").innerHTML = parts.join("");
+  $("detail").showModal();
+}
+function closeDetail() { $("detail").close(); }
 
 /* ---------- Fenêtre d'édition ---------- */
 function contactRow(c = {}) {
@@ -351,7 +387,10 @@ document.addEventListener("click", e => {
   if (t.closest("#import")) return $("import-file").click();
   if (t.closest("a[href^='tel:']")) return;            // appeler sans ouvrir la fiche
   const it = t.closest(".item");
-  if (it) { const m = meetings.find(x => x.id === it.dataset.id); if (m) openSheet(m); }
+  if (it) { const m = meetings.find(x => x.id === it.dataset.id); if (m) openDetail(m); return; }
+  if (t.closest("#d-close") || t.closest("#d-close2")) return closeDetail();
+  if (t.closest("#d-edit")) { const m = viewing; closeDetail(); return openSheet(m); }
+  const cp = t.closest("[data-copy]"); if (cp) return copy(cp.dataset.copy);
 });
 document.addEventListener("keydown", e => {
   const it = e.target.closest && e.target.closest(".item");
@@ -359,6 +398,7 @@ document.addEventListener("keydown", e => {
 });
 $("am-filter").addEventListener("change", e => { who = e.target.value; render(); });
 $("sheet").addEventListener("click", e => { if (e.target === $("sheet")) closeSheet(); });   // clic hors de la fenêtre
+$("detail").addEventListener("click", e => { if (e.target === $("detail")) closeDetail(); });
 
 /* ---------- Démarrage ---------- */
 renderSalon();
