@@ -68,6 +68,7 @@ button{cursor:pointer}
 
 /* Liste des rendez-vous */
 main.col{padding-top:8px;padding-bottom:120px}
+#app .col{max-width:760px}
 .status-line{font-size:13px;color:var(--muted);margin:12px 0 0}
 .list{list-style:none;margin:0;padding:0}
 .item{display:grid;grid-template-columns:58px 1fr auto;gap:2px 12px;padding:16px 0;border-bottom:1px solid var(--line);cursor:pointer}
@@ -87,6 +88,35 @@ main.col{padding-top:8px;padding-bottom:120px}
 .tag{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .tag::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c)}
 .empty{color:var(--muted);padding:28px 0;margin:0}
+.day-title{font-size:14px;font-weight:600;color:var(--muted);margin:24px 0 0;padding-bottom:4px;border-bottom:1px solid var(--line)}
+
+/* Calendrier (grille façon Google Agenda) */
+.cal{margin-top:12px}
+.cal-row{display:grid;grid-template-columns:34px 1fr 1fr}
+.cal-head>div{font-weight:600;font-size:14px;padding:4px 6px 8px}
+.cal-allday{border-top:1px solid var(--line)}
+.cal-allday .lbl{font-size:11px;color:var(--muted);padding:8px 0;line-height:1.2}
+.cal-allday .ad{display:flex;flex-direction:column;gap:4px;padding:6px 2px;border-left:1px solid var(--line);min-width:0}
+.cal-body{position:relative;border-top:1px solid var(--line);padding-top:6px}
+.hours{position:relative}
+.hours span{position:absolute;right:6px;transform:translateY(-50%);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.daycol{position:relative;border-left:1px solid var(--line);min-width:0;
+  background-image:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px var(--hr))}
+.ev,.chip-ev{display:block;text-align:left;border:0;border-left:3px solid var(--c);border-radius:6px;
+  background:color-mix(in srgb,var(--c) 15%,var(--surface));color:var(--fg);font-size:12px;line-height:1.25;cursor:pointer;overflow:hidden}
+.ev{position:absolute;padding:3px 5px}
+.chip-ev{width:100%;padding:4px 6px}
+.ev:hover,.chip-ev:hover{background:color-mix(in srgb,var(--c) 24%,var(--surface))}
+.ev b,.chip-ev b{display:block;font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev-t{display:block;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-who{display:block;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev.short .ev-t{display:inline;margin-right:4px}
+.ev.short b{display:inline}
+.ev.short .ev-who{display:none}
+.chip-ev .ev-t{display:inline;margin-right:5px}
+.chip-ev b{display:inline}
+.chip-ev{white-space:nowrap;text-overflow:ellipsis}
+.ev.tentative,.chip-ev.tentative{border-left-style:dashed;background:color-mix(in srgb,var(--c) 8%,var(--surface))}
 .link{background:none;border:0;padding:0;color:var(--accent);font-weight:500;text-decoration:underline;text-underline-offset:3px}
 .tools{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:20px;font-size:14px}
 
@@ -190,7 +220,7 @@ textarea.input{resize:vertical;min-height:64px}
   <main class="col">
     <p class="status-line" id="status-line" hidden></p>
     <section id="agenda">
-      <ol class="list" id="list"></ol>
+      <div id="view"></div>
       <p class="empty" id="empty" hidden></p>
       <div class="tools" id="tools"></div>
       <input type="file" id="import-file" accept="application/json,.json" hidden>
@@ -248,7 +278,7 @@ textarea.input{resize:vertical;min-height:64px}
 </dialog>
 
 <!-- Changer v=… à chaque mise à jour du JS : force les navigateurs à recharger les scripts. -->
-<script type="module" src="js/app.js?v=20261128c"></script>
+<script type="module" src="js/app.js?v=20261128e"></script>
 <script>
   // Si le script n'a pas pu démarrer (cache, réseau), on le dit au lieu d'afficher une page vide.
   setTimeout(function () {

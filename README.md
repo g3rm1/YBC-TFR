@@ -3,7 +3,7 @@
 Agenda partagé des rendez-vous des AM Yoobic sur Tech for Retail (30 nov. – 1er déc. 2026, Paris Expo, Hall 7.2).
 
 - **Accueil** : chacun choisit son prénom (William, Thibault F, Camille, Luisa, Jean-Charles, Anna pour les tests). Pas de connexion.
-- **Page AM** : ses rendez-vous par jour (onglets Lun. 30 / Mar. 1er), le bouton « Ajouter un rendez-vous », et « ‹ Profils » pour revenir à l'accueil.
+- **Page AM** : ses rendez-vous en **calendrier** (grille horaire façon Google Agenda, lundi et mardi côte à côte, créneaux approximatifs en haut dans « À caler ») ou en **liste**, le bouton « Ajouter un rendez-vous », et « ‹ Profils » pour revenir à l'accueil.
 - **Fiche** : toucher un rendez-vous affiche ses infos (horaire, qui y va, interlocuteurs, numéros cliquables, note). Le bouton « Modifier » ouvre le formulaire, où l'on peut aussi le supprimer.
 - **Jean-Charles** : les rendez-vous de toute l'équipe. Les boutons par personne permettent d'en afficher une, deux ou plus à la fois ; « Toute l'équipe » remet tout le monde.
 - **Onglet Salon** : concurrents, partenaires, conférences et enseignes.

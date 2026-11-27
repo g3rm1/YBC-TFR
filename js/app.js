@@ -3,8 +3,8 @@
    - Un AM voit ses rendez-vous ; Jean-Charles voit ceux de toute l'équipe (filtrable par personne).
    - Toucher un rendez-vous l'ouvre pour le modifier ou le supprimer.
    - Les rendez-vous passent par js/store.js (fonction Scaleway, ou appareil en mode test). */
-import { AMS, COMPETITORS, PARTNERS, CONFS, BRANDS, STATUS } from "./data.js?v=20261128c";
-import * as store from "./store.js?v=20261128c";
+import { AMS, COMPETITORS, PARTNERS, CONFS, BRANDS, STATUS } from "./data.js?v=20261128e";
+import * as store from "./store.js?v=20261128e";
 
 /* ---------- Utilitaires ---------- */
 const $ = id => document.getElementById(id);
@@ -15,18 +15,19 @@ const fmt = t => (t ? t.replace(":", "h").replace(/h00$/, "h") : "");
 const PROFILE_KEY = "tfr-profile";
 const REFRESH_MS = 20000;
 const TABS = [
-  { id: "lun", label: "Lun. 30" },
-  { id: "mar", label: "Mar. 1er" },
-  { id: "tbd", label: "Sans jour" },
+  { id: "cal", label: "Calendrier" },
+  { id: "list", label: "Liste" },
   { id: "salon", label: "Salon" },
 ];
+const DAY_COLS = [{ id: "lun", label: "Lun. 30" }, { id: "mar", label: "Mar. 1er" }];
+const HOUR_PX = 60;   // hauteur d'une heure dans la grille
 
 /* ---------- État ---------- */
 let meetings = [];
 let syncState = "loading";       // loading | ready | error
 let profile = null;              // AM choisi sur l'accueil
 let picked = new Set();         // vue de Jean-Charles : personnes affichées (vide = toute l'équipe)
-let tab = defaultTab();
+let tab = "cal";
 let editing = null;              // rendez-vous ouvert dans la fenêtre d'édition
 
 try { const p = localStorage.getItem(PROFILE_KEY); if (amById[p]) profile = p; } catch (e) {}
@@ -34,11 +35,6 @@ const isTeam = () => profile === "jc";
 // Personnes dont on affiche les rendez-vous ; null = toute l'équipe.
 const shownAms = () => (!isTeam() ? [profile] : picked.size ? [...picked] : null);
 
-function defaultTab() {
-  const d = new Date();
-  if (d.getFullYear() === 2026 && d.getMonth() === 11 && d.getDate() === 1) return "mar";
-  return "lun";
-}
 
 /* ---------- Normalisation (les données viennent du réseau) ---------- */
 function sortKey(start, w) {
@@ -110,11 +106,8 @@ function renderHeader() {
     pick.innerHTML = `<button type="button" data-pick="all" aria-pressed="${picked.size === 0}">Toute l'équipe<span class="n">${meetings.length}</span></button>` +
       AMS.map(x => `<button type="button" data-pick="${x.id}" aria-pressed="${picked.has(x.id)}"><span class="swatch" style="--c:var(--am-${x.id})"></span>${esc(x.name)}<span class="n">${count(x.id)}</span></button>`).join("");
   }
-  const list = mine();
-  $("tabs").innerHTML = TABS.filter(t => t.id !== "tbd" || inTab(list, "tbd").length || tab === "tbd").map(t => {
-    const n = t.id === "salon" ? "" : `<span class="count">${inTab(list, t.id).length}</span>`;
-    return `<button role="tab" data-tab="${t.id}" aria-selected="${t.id === tab}">${t.label}${n}</button>`;
-  }).join("");
+  $("tabs").innerHTML = TABS.map(t =>
+    `<button role="tab" data-tab="${t.id}" aria-selected="${t.id === tab}">${t.label}</button>`).join("");
 }
 
 function itemHtml(m) {
@@ -131,7 +124,7 @@ function itemHtml(m) {
   if (clash.length) flags.push(`<div class="flag bad">Même horaire que ${esc(clash.join(", "))}</div>`);
   const others = isTeam() ? m.ams : m.ams.filter(a => a !== profile);
   const tags = others.map(a => `<span class="tag" style="--c:var(--am-${a})">${esc(amById[a].name)}</span>`).join("");
-  return `<li class="item" data-id="${esc(m.id)}" tabindex="0" role="button" aria-label="Voir ${esc(m.client)}">
+  return `<li class="item" data-open="${esc(m.id)}" tabindex="0" role="button" aria-label="Voir ${esc(m.client)}">
     ${time}
     <div class="main">
       <div class="client">${esc(m.client)}</div>
@@ -143,14 +136,95 @@ function itemHtml(m) {
   </li>`;
 }
 
+/* Couleur d'un rendez-vous : celle de la personne affichée, sinon de la première personne. */
+function colorOf(m) {
+  const shown = shownAms();
+  const a = (shown && m.ams.find(x => shown.includes(x))) || m.ams[0];
+  return `var(--am-${a})`;
+}
+
+/* Place les rendez-vous qui se chevauchent côte à côte, comme Google Agenda. */
+function layoutDay(list) {
+  const evs = list.map(m => {
+    const s = toMin(m.start);
+    return { m, s, e: m.end ? toMin(m.end) : s + 60 };
+  }).sort((a, b) => a.s - b.s || b.e - a.e);
+  let group = [], groupEnd = -1;
+  const flush = () => {
+    const cols = [];
+    group.forEach(ev => {
+      let i = cols.findIndex(end => end <= ev.s);
+      if (i < 0) { i = cols.length; cols.push(0); }
+      cols[i] = ev.e; ev.col = i;
+    });
+    group.forEach(ev => (ev.cols = cols.length));
+    group = [];
+  };
+  evs.forEach(ev => {
+    if (group.length && ev.s >= groupEnd) flush();
+    group.push(ev); groupEnd = Math.max(groupEnd, ev.e);
+  });
+  if (group.length) flush();
+  return evs;
+}
+
+function calendarHtml(list) {
+  const timed = list.filter(m => m.day && m.start);
+  let h0 = 8, h1 = 19;
+  timed.forEach(m => {
+    h0 = Math.min(h0, Math.floor(toMin(m.start) / 60));
+    h1 = Math.max(h1, Math.ceil((m.end ? toMin(m.end) : toMin(m.start) + 60) / 60));
+  });
+  const height = (h1 - h0) * HOUR_PX;
+  const who = m => (isTeam() ? `<span class="ev-who">${m.ams.map(a => esc(amById[a].name)).join(", ")}</span>` : "");
+  const tentative = m => (m.status !== "ok" ? " tentative" : "");
+
+  const allday = DAY_COLS.map(d => {
+    const loose = list.filter(m => m.day === d.id && !m.start).sort(byTime);
+    return `<div class="ad">${loose.map(m =>
+      `<button type="button" class="chip-ev${tentative(m)}" data-open="${esc(m.id)}" style="--c:${colorOf(m)}"><span class="ev-t">${esc(m.window || "À caler")}</span><b>${esc(m.client)}</b>${who(m)}</button>`).join("")}</div>`;
+  }).join("");
+  const hasLoose = list.some(m => m.day && !m.start);
+
+  const hours = Array.from({ length: h1 - h0 + 1 }, (_, i) => `<span style="top:${i * HOUR_PX}px">${h0 + i}h</span>`).join("");
+  const cols = DAY_COLS.map(d => {
+    const evs = layoutDay(timed.filter(m => m.day === d.id));
+    return `<div class="daycol">${evs.map(({ m, s, e, col, cols }) => {
+      const top = ((s - h0 * 60) / 60) * HOUR_PX, h = Math.max(((e - s) / 60) * HOUR_PX - 2, 22);
+      const when = fmt(m.start) + (m.end ? "–" + fmt(m.end) : "");
+      return `<button type="button" class="ev${tentative(m)}${h < 44 ? " short" : ""}" data-open="${esc(m.id)}"
+        style="top:${top}px;height:${h}px;left:calc(${col} * 100% / ${cols} + 2px);width:calc(100% / ${cols} - 4px);--c:${colorOf(m)}">
+        <span class="ev-t">${when}</span><b>${esc(m.client)}</b>${who(m)}</button>`;
+    }).join("")}</div>`;
+  }).join("");
+
+  return `<div class="cal">
+    <div class="cal-row cal-head"><div></div>${DAY_COLS.map(d => `<div>${d.label}</div>`).join("")}</div>
+    ${hasLoose ? `<div class="cal-row cal-allday"><div class="lbl">À caler</div>${allday}</div>` : ""}
+    <div class="cal-row cal-body" style="height:${height + 12}px;--hr:${HOUR_PX}px">
+      <div class="hours">${hours}</div>${cols}
+    </div>
+  </div>`;
+}
+
+function listHtml(list) {
+  return [...DAY_COLS, { id: null, label: "Jour à définir" }].map(d => {
+    const ms = list.filter(m => m.day === d.id).sort(byTime);
+    if (!ms.length) return "";
+    return `<h3 class="day-title">${d.id === "lun" ? "Lundi 30 novembre" : d.id === "mar" ? "Mardi 1er décembre" : d.label}</h3>
+      <ol class="list">${ms.map(itemHtml).join("")}</ol>`;
+  }).join("");
+}
+
 function renderAgenda() {
-  const list = inTab(mine(), tab).sort(byTime);
-  $("list").innerHTML = list.map(itemHtml).join("");
+  const list = mine();
+  const noDay = list.filter(m => !m.day).sort(byTime);
+  $("view").innerHTML = !list.length ? "" : tab === "cal"
+    ? calendarHtml(list) + (noDay.length ? `<h3 class="day-title">Jour à définir</h3><ol class="list">${noDay.map(itemHtml).join("")}</ol>` : "")
+    : listHtml(list);
   const empty = $("empty");
   empty.hidden = list.length > 0;
-  empty.textContent = syncState === "loading" ? "Chargement…"
-    : profile === "thibault" && !meetings.some(m => m.ams.includes("thibault")) ? "Thibault n'a pas encore partagé ses rendez-vous."
-    : "Aucun rendez-vous ce jour.";
+  empty.textContent = syncState === "loading" ? "Chargement…" : "Aucun rendez-vous pour l'instant.";
   const missing = meetings.some(m => m.contacts.some(c => !c.phone && !c.nophone));
   $("tools").innerHTML =
     (missing ? `<button class="link" id="ask" type="button">Copier la liste des numéros manquants</button>` : "") +
@@ -261,7 +335,7 @@ function openSheet(m) {
   $("f-contacts").innerHTML = "";
   (m && m.contacts.length ? m.contacts : [{}]).forEach(c => contactRow(c));
 
-  const day = m ? m.day || "" : tab === "mar" ? "mar" : tab === "tbd" ? "" : "lun";
+  const day = m ? m.day || "" : "lun";
   document.querySelector(`input[name="day"][value="${day}"]`).checked = true;
   if (m) {
     $("f-client").value = m.client;
@@ -303,7 +377,6 @@ $("form").addEventListener("submit", async e => {
     else await store.create({ ...rdv, createdBy: by });
     const wasEdit = !!editing;
     closeSheet();
-    if (day && day !== tab) tab = day;
     toast(wasEdit ? "Modifications enregistrées" : "Rendez-vous ajouté");
     await refresh();
   } catch (err) {
@@ -387,14 +460,14 @@ document.addEventListener("click", e => {
   if (t.closest("#ask")) return copy(missingText());
   if (t.closest("#import")) return $("import-file").click();
   if (t.closest("a[href^='tel:']")) return;            // appeler sans ouvrir la fiche
-  const it = t.closest(".item");
-  if (it) { const m = meetings.find(x => x.id === it.dataset.id); if (m) openDetail(m); return; }
+  const it = t.closest("[data-open]");
+  if (it) { const m = meetings.find(x => x.id === it.dataset.open); if (m) openDetail(m); return; }
   if (t.closest("#d-close") || t.closest("#d-close2")) return closeDetail();
   if (t.closest("#d-edit")) { const m = viewing; closeDetail(); return openSheet(m); }
   const cp = t.closest("[data-copy]"); if (cp) return copy(cp.dataset.copy);
 });
 document.addEventListener("keydown", e => {
-  const it = e.target.closest && e.target.closest(".item");
+  const it = e.target.closest && e.target.closest("li[data-open]");
   if (it && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); it.click(); }
 });
 $("am-filter").addEventListener("click", e => {
