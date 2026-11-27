@@ -67,4 +67,5 @@ Avec `once: true`, l'import ne se fait qu'une seule fois (marqueur `meta/seeded.
 - Sans connexion, **toute personne qui a le lien** du site peut voir et modifier les rendez-vous, numéros compris. Ne le diffusez qu'à l'équipe.
 - La fonction vérifie chaque rendez-vous (champs connus, tailles limitées, AM existants) et n'accepte que les appels venant de `ALLOWED_ORIGIN` dans un navigateur.
 - Pour ajouter une personne : ajoutez-la dans `AMS` (`js/data.js`), dans `AM_IDS` (`scaleway/handler.py`, puis redéployez la fonction) et une couleur `--am-<id>` dans `index.html`.
+- Après chaque modification du JavaScript, changez le numéro `?v=…` dans `index.html`, `js/app.js` et `js/store.js` : sinon certains navigateurs gardent l'ancienne version en cache et la page reste vide.
 - Après le salon, videz ou supprimez le bucket pour effacer les données.

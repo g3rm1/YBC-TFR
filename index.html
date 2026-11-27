@@ -216,6 +216,17 @@ textarea.input{resize:vertical;min-height:64px}
   </form>
 </dialog>
 
-<script type="module" src="js/app.js"></script>
+<!-- Changer v=… à chaque mise à jour du JS : force les navigateurs à recharger les scripts. -->
+<script type="module" src="js/app.js?v=20261127"></script>
+<script>
+  // Si le script n'a pas pu démarrer (cache, réseau), on le dit au lieu d'afficher une page vide.
+  setTimeout(function () {
+    if (!document.querySelector("#profiles li") && !document.getElementById("home").hidden) {
+      var n = document.getElementById("home-notice");
+      n.textContent = "La page n'a pas fini de charger. Rechargez-la (Ctrl+Maj+R sur ordinateur, ou tirez vers le bas sur téléphone).";
+      n.hidden = false;
+    }
+  }, 4000);
+</script>
 </body>
 </html>
